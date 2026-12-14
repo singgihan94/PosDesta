@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="toscaBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="55%" stop-color="#14b8a6" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+    <linearGradient id="bowlGrad" x1="28" y1="64" x2="100" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#d5f5f1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Badge -->
+  <rect width="128" height="128" rx="28" fill="url(#toscaBg)" />
+
+  <!-- Steam -->
+  <path d="M44 37C41 32 45 27 43 22" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.9" />
+  <path d="M64 34C61 28 66 23 63 17" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.95" />
+  <path d="M84 37C81 32 85 27 83 22" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.9" />
+
+  <!-- Chopsticks -->
+  <path d="M74 52L104 28" stroke="#064e3b" stroke-width="4" stroke-linecap="round" />
+  <path d="M78 58L108 38" stroke="#064e3b" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Broth & Noodles Base -->
+  <ellipse cx="64" cy="66" rx="34" ry="10" fill="#0f766e" />
+
+  <!-- Bakso (Meatballs) -->
+  <circle cx="48" cy="58" r="10.5" fill="#9a5b38" stroke="#fef3c7" stroke-width="2" />
+  <circle cx="66" cy="55" r="11.5" fill="#854d2e" stroke="#fef3c7" stroke-width="2" />
+  <circle cx="80" cy="60" r="9" fill="#9a5b38" stroke="#fef3c7" stroke-width="2" />
+
+  <!-- Leaf / Daun Bawang Garnish -->
+  <ellipse cx="57" cy="49" rx="5" ry="2.6" transform="rotate(-18 57 49)" fill="#4ade80" />
+  <ellipse cx="73" cy="50" rx="4.5" ry="2.4" transform="rotate(20 73 50)" fill="#4ade80" />
+
+  <!-- Bowl -->
+  <path d="M26 65C26 88 42 100 64 100C86 100 102 88 102 65H26Z" fill="url(#bowlGrad)" />
+  <path d="M36 74H92" stroke="#14b8a6" stroke-width="3" stroke-linecap="round" opacity="0.7" />
+  <!-- Bowl Foot -->
+  <rect x="48" y="99" width="32" height="7" rx="3.5" fill="#ccfbf1" />
+</svg>

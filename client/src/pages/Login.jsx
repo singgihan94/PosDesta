@@ -38,7 +38,7 @@ export default function Login() {
               style={{ objectFit: 'cover' }} 
             />
           ) : (
-            <div className="logo-big">☕</div>
+            <img src="/logo.svg" alt="Bakso Destadion" className="logo-big" style={{ objectFit: 'cover' }} />
           )}
           <h1>{theme.storeName}</h1>
           <p>POS & Management System</p>

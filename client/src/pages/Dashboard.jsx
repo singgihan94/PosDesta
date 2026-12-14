@@ -16,10 +16,10 @@ const chartOptions = {
   plugins: {
     legend: { display: false },
     tooltip: {
-      backgroundColor: '#221e18',
-      titleColor: '#f5f0e8',
-      bodyColor: '#a89b8c',
-      borderColor: 'rgba(212,168,67,0.2)',
+      backgroundColor: '#121b1e',
+      titleColor: '#eef7f6',
+      bodyColor: '#9fb8b5',
+      borderColor: 'rgba(20,184,166,0.25)',
       borderWidth: 1,
       padding: 12,
       cornerRadius: 8,
@@ -68,8 +68,8 @@ export default function Dashboard() {
                 datasets: [{
                   label: 'Omzet',
                   data: data.last_7_days.map(d => d.revenue),
-                  backgroundColor: 'rgba(212, 168, 67, 0.6)',
-                  borderColor: '#d4a843',
+                  backgroundColor: 'rgba(20, 184, 166, 0.65)',
+                  borderColor: '#14b8a6',
                   borderWidth: 1,
                   borderRadius: 6,
                 }]
@@ -86,7 +86,7 @@ export default function Dashboard() {
                 labels: data.payment_breakdown.map(d => d.method),
                 datasets: [{
                   data: data.payment_breakdown.map(d => d.total),
-                  backgroundColor: ['#d4a843', '#8b6914', '#c67b3e', '#4ade80', '#60a5fa'],
+                  backgroundColor: ['#14b8a6', '#0f766e', '#2dd4bf', '#4ade80', '#60a5fa'],
                   borderWidth: 0,
                 }]
               }} options={{ ...chartOptions, scales: undefined, plugins: { ...chartOptions.plugins, legend: { display: true, position: 'bottom', labels: { color: '#a89b8c', padding: 16 } } } }} />

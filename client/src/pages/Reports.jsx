@@ -97,7 +97,7 @@ function RevenueReport({ data }) {
       {data.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div style={{ height: 300 }}>
-            <Bar data={{ labels: data.map(d => d.date?.slice(5) || d.month), datasets: [{ label: 'Omzet', data: data.map(d => d.revenue), backgroundColor: 'rgba(212,168,67,0.6)', borderRadius: 6 }] }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6d6259' } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6d6259' } } } }} />
+            <Bar data={{ labels: data.map(d => d.date?.slice(5) || d.month), datasets: [{ label: 'Omzet', data: data.map(d => d.revenue), backgroundColor: 'rgba(20,184,166,0.65)', borderRadius: 6 }] }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#647f7c' } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#647f7c' } } } }} />
           </div>
         </div>
       )}
@@ -114,7 +114,7 @@ function SalesReport({ data }) {
       {data.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div style={{ height: 300 }}>
-            <Bar data={{ labels: data.slice(0, 10).map(d => d.product_name), datasets: [{ label: 'Qty', data: data.slice(0, 10).map(d => d.qty_sold), backgroundColor: 'rgba(212,168,67,0.6)', borderRadius: 6 }] }} options={{ responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6d6259' } }, y: { grid: { display: false }, ticks: { color: '#a89b8c' } } } }} />
+            <Bar data={{ labels: data.slice(0, 10).map(d => d.product_name), datasets: [{ label: 'Qty', data: data.slice(0, 10).map(d => d.qty_sold), backgroundColor: 'rgba(20,184,166,0.65)', borderRadius: 6 }] }} options={{ responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#647f7c' } }, y: { grid: { display: false }, ticks: { color: '#9fb8b5' } } } }} />
           </div>
         </div>
       )}

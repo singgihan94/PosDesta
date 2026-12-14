@@ -23,7 +23,7 @@ const pageTitles = {
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-  const title = pageTitles[location.pathname] || 'Skyra Coffee';
+  const title = pageTitles[location.pathname] || 'Bakso Destadion';
   const isPOS = location.pathname === '/pos';
 
   return (

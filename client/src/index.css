@@ -1,27 +1,27 @@
 /* ═══════════════════════════════════════════════════════════════════
-   SKYRA COFFEE — Design System
-   Dark Coffee Theme with Gold Accents
+   BAKSO DESTADION — Design System
+   Dark Slate Theme with Tosca Accents
    ═══════════════════════════════════════════════════════════════════ */
 
 :root {
   /* ─── Color Palette ──────────────────────────────────────────── */
-  --bg-primary: #0f0d0a;
-  --bg-secondary: #1a1612;
-  --bg-card: #221e18;
-  --bg-card-hover: #2a2520;
-  --bg-input: #1a1612;
-  --bg-sidebar: #151210;
+  --bg-primary: #0b1113;
+  --bg-secondary: #121b1e;
+  --bg-card: #182327;
+  --bg-card-hover: #1f2d32;
+  --bg-input: #121b1e;
+  --bg-sidebar: #0e1619;
 
-  --text-primary: #f5f0e8;
-  --text-secondary: #a89b8c;
-  --text-muted: #6d6259;
-  --text-inverse: #0f0d0a;
+  --text-primary: #eef7f6;
+  --text-secondary: #9fb8b5;
+  --text-muted: #647f7c;
+  --text-inverse: #0b1113;
 
-  --accent-gold: #d4a843;
-  --accent-gold-hover: #e6bc56;
-  --accent-gold-glow: rgba(212, 168, 67, 0.15);
-  --accent-coffee: #8b6914;
-  --accent-warm: #c67b3e;
+  --accent-gold: #14b8a6;
+  --accent-gold-hover: #2dd4bf;
+  --accent-gold-glow: rgba(20, 184, 166, 0.16);
+  --accent-coffee: #0f766e;
+  --accent-warm: #2dd4bf;
 
   --success: #4ade80;
   --success-bg: rgba(74, 222, 128, 0.1);
@@ -32,13 +32,13 @@
   --info: #60a5fa;
   --info-bg: rgba(96, 165, 250, 0.1);
 
-  --border-color: rgba(212, 168, 67, 0.12);
-  --border-light: rgba(245, 240, 232, 0.06);
+  --border-color: rgba(20, 184, 166, 0.16);
+  --border-light: rgba(238, 247, 246, 0.06);
 
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
   --shadow-md: 0 4px 16px rgba(0,0,0,0.4);
   --shadow-lg: 0 8px 32px rgba(0,0,0,0.5);
-  --shadow-glow: 0 0 20px rgba(212, 168, 67, 0.08);
+  --shadow-glow: 0 0 20px rgba(20, 184, 166, 0.1);
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -234,9 +234,9 @@ a:hover { color: var(--accent-gold-hover); }
 }
 
 .sidebar-link.active {
-  background: linear-gradient(135deg, rgba(212, 168, 67, 0.15), rgba(212, 168, 67, 0.05));
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.18), rgba(20, 184, 166, 0.05));
   color: var(--accent-gold);
-  border-color: rgba(212, 168, 67, 0.2);
+  border-color: rgba(20, 184, 166, 0.25);
 }
 
 .sidebar-link .icon {
@@ -349,7 +349,7 @@ a:hover { color: var(--accent-gold-hover); }
 }
 
 .card:hover {
-  border-color: rgba(212, 168, 67, 0.25);
+  border-color: rgba(20, 184, 166, 0.3);
   box-shadow: var(--shadow-glow);
 }
 
@@ -464,7 +464,7 @@ a:hover { color: var(--accent-gold-hover); }
 .btn-primary:hover {
   background: linear-gradient(135deg, var(--accent-gold-hover), var(--accent-gold));
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(212, 168, 67, 0.3);
+  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
 }
 
 .btn-secondary {
@@ -1022,7 +1022,7 @@ a:hover { color: var(--accent-gold-hover); }
   position: absolute;
   width: 600px;
   height: 600px;
-  background: radial-gradient(circle, rgba(212, 168, 67, 0.06) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.08) 0%, transparent 70%);
   top: -200px;
   right: -200px;
   border-radius: 50%;
@@ -1033,7 +1033,7 @@ a:hover { color: var(--accent-gold-hover); }
   position: absolute;
   width: 400px;
   height: 400px;
-  background: radial-gradient(circle, rgba(139, 105, 20, 0.04) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(15, 118, 110, 0.06) 0%, transparent 70%);
   bottom: -100px;
   left: -100px;
   border-radius: 50%;

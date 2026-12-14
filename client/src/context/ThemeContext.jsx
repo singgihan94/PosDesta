@@ -49,26 +49,26 @@ function applyTheme(mode, brandColor, bgImageUrl) {
     root.style.setProperty('--shadow-lg', '0 8px 32px rgba(0,0,0,0.12)');
     root.style.setProperty('--shadow-glow', '0 0 20px rgba(0,0,0,0.04)');
   } else {
-    root.style.setProperty('--bg-primary', '#0f0d0a');
-    root.style.setProperty('--bg-secondary', '#1a1612');
-    root.style.setProperty('--bg-card', '#221e18');
-    root.style.setProperty('--bg-card-hover', '#2a2520');
-    root.style.setProperty('--bg-input', '#1a1612');
-    root.style.setProperty('--bg-sidebar', '#151210');
-    root.style.setProperty('--text-primary', '#f5f0e8');
-    root.style.setProperty('--text-secondary', '#a89b8c');
-    root.style.setProperty('--text-muted', '#6d6259');
-    root.style.setProperty('--text-inverse', '#0f0d0a');
-    root.style.setProperty('--border-color', 'rgba(212, 168, 67, 0.12)');
-    root.style.setProperty('--border-light', 'rgba(245, 240, 232, 0.06)');
+    root.style.setProperty('--bg-primary', '#0b1113');
+    root.style.setProperty('--bg-secondary', '#121b1e');
+    root.style.setProperty('--bg-card', '#182327');
+    root.style.setProperty('--bg-card-hover', '#1f2d32');
+    root.style.setProperty('--bg-input', '#121b1e');
+    root.style.setProperty('--bg-sidebar', '#0e1619');
+    root.style.setProperty('--text-primary', '#eef7f6');
+    root.style.setProperty('--text-secondary', '#9fb8b5');
+    root.style.setProperty('--text-muted', '#647f7c');
+    root.style.setProperty('--text-inverse', '#0b1113');
+    root.style.setProperty('--border-color', 'rgba(20, 184, 166, 0.16)');
+    root.style.setProperty('--border-light', 'rgba(238, 247, 246, 0.06)');
     root.style.setProperty('--shadow-sm', '0 1px 3px rgba(0,0,0,0.3)');
     root.style.setProperty('--shadow-md', '0 4px 16px rgba(0,0,0,0.4)');
     root.style.setProperty('--shadow-lg', '0 8px 32px rgba(0,0,0,0.5)');
-    root.style.setProperty('--shadow-glow', '0 0 20px rgba(212, 168, 67, 0.08)');
+    root.style.setProperty('--shadow-glow', '0 0 20px rgba(20, 184, 166, 0.1)');
   }
 
   // ─── Apply brand color ──────────────────
-  if (brandColor && brandColor !== '#d4a843') {
+  if (brandColor && brandColor !== '#14b8a6') {
     const hsl = hexToHsl(brandColor);
     const hover = `hsl(${hsl.h}, ${Math.min(hsl.s + 10, 100)}%, ${Math.min(hsl.l + 10, 90)}%)`;
     const glow = `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 0.15)`;
@@ -80,15 +80,15 @@ function applyTheme(mode, brandColor, bgImageUrl) {
     root.style.setProperty('--accent-coffee', darker);
 
     if (mode === 'dark') {
-      root.style.setProperty('--border-color', `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 0.12)`);
-      root.style.setProperty('--shadow-glow', `0 0 20px hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 0.08)`);
+      root.style.setProperty('--border-color', `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 0.16)`);
+      root.style.setProperty('--shadow-glow', `0 0 20px hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, 0.1)`);
     }
   } else {
-    // Reset to default gold
-    root.style.setProperty('--accent-gold', '#d4a843');
-    root.style.setProperty('--accent-gold-hover', '#e6bc56');
-    root.style.setProperty('--accent-gold-glow', 'rgba(212, 168, 67, 0.15)');
-    root.style.setProperty('--accent-coffee', '#8b6914');
+    // Reset to default tosca
+    root.style.setProperty('--accent-gold', '#14b8a6');
+    root.style.setProperty('--accent-gold-hover', '#2dd4bf');
+    root.style.setProperty('--accent-gold-glow', 'rgba(20, 184, 166, 0.16)');
+    root.style.setProperty('--accent-coffee', '#0f766e');
   }
 
   // ─── Apply background image ─────────────
@@ -105,9 +105,9 @@ function applyTheme(mode, brandColor, bgImageUrl) {
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState({ 
     mode: 'dark', 
-    brandColor: '#d4a843', 
+    brandColor: '#14b8a6', 
     bgImageUrl: '',
-    storeName: 'Skyra Coffee',
+    storeName: 'Bakso Destadion',
     storeLogoUrl: ''
   });
   const [loaded, setLoaded] = useState(false);
@@ -119,9 +119,9 @@ export function ThemeProvider({ children }) {
         if (s) {
           const t = {
             mode: s.theme_mode || 'dark',
-            brandColor: s.brand_color || '#d4a843',
+            brandColor: s.brand_color || '#14b8a6',
             bgImageUrl: s.bg_image_url || '',
-            storeName: s.store_name || 'Skyra Coffee',
+            storeName: s.store_name || 'Bakso Destadion',
             storeLogoUrl: s.store_logo_url || ''
           };
           setTheme(t);

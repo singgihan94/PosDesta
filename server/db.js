@@ -204,16 +204,16 @@ async function initDb() {
     )`,
     `CREATE TABLE IF NOT EXISTS store_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      store_name TEXT NOT NULL DEFAULT 'Skyra Coffee',
+      store_name TEXT NOT NULL DEFAULT 'Bakso Destadion',
       store_address TEXT DEFAULT '',
       store_phone TEXT DEFAULT '',
-      store_instagram TEXT DEFAULT '@skyra.coffee',
+      store_instagram TEXT DEFAULT '@baksodestadion',
       store_logo_url TEXT DEFAULT '',
       qris_base_string TEXT DEFAULT '',
       receipt_footer TEXT DEFAULT 'Terima Kasih!',
       system_password TEXT DEFAULT '123456',
       theme_mode TEXT DEFAULT 'dark',
-      brand_color TEXT DEFAULT '#d4a843',
+      brand_color TEXT DEFAULT '#14b8a6',
       bg_image_url TEXT DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     )`,
@@ -242,7 +242,7 @@ async function initDb() {
           { name: 'system_password', def: "TEXT DEFAULT '123456'" },
           { name: 'qris_base_string', def: "TEXT DEFAULT ''" },
           { name: 'theme_mode', def: "TEXT DEFAULT 'dark'" },
-          { name: 'brand_color', def: "TEXT DEFAULT '#d4a843'" },
+          { name: 'brand_color', def: "TEXT DEFAULT '#14b8a6'" },
           { name: 'bg_image_url', def: "TEXT DEFAULT ''" },
         ]
       },
@@ -311,9 +311,13 @@ async function initDb() {
     }
   }
 
-  const settingsCheck = await queryOne('SELECT id FROM store_settings WHERE id = 1');
+  const settingsCheck = await queryOne('SELECT id, store_name FROM store_settings WHERE id = 1');
   if (!settingsCheck) {
-    await runSql(`INSERT OR IGNORE INTO store_settings (id, store_name, store_instagram, receipt_footer) VALUES (1, 'Skyra Coffee', '@skyra.coffee', 'Terima Kasih!')`);
+    await runSql(`INSERT OR IGNORE INTO store_settings (id, store_name, store_instagram, receipt_footer, brand_color) VALUES (1, 'Bakso Destadion', '@baksodestadion', 'Terima Kasih!', '#14b8a6')`);
+  } else if (settingsCheck.store_name === 'Skyra Coffee') {
+    await runSql(
+      `UPDATE store_settings SET store_name = 'Bakso Destadion', store_instagram = '@baksodestadion', brand_color = '#14b8a6', updated_at = datetime('now', 'localtime') WHERE id = 1`
+    );
   }
 
   console.log('✅ Turso Database initialized with all 18 tables + seed data');

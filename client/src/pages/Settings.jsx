@@ -71,8 +71,10 @@ export default function Settings() {
       // Apply theme live
       updateTheme({
         mode: updated.theme_mode || 'dark',
-        brandColor: updated.brand_color || '#d4a843',
-        bgImageUrl: updated.bg_image_url || ''
+        brandColor: updated.brand_color || '#14b8a6',
+        bgImageUrl: updated.bg_image_url || '',
+        storeName: updated.store_name || 'Bakso Destadion',
+        storeLogoUrl: updated.store_logo_url || ''
       });
 
       showToast('Pengaturan berhasil disimpan!');
@@ -154,7 +156,7 @@ export default function Settings() {
   async function testPrint() {
     try {
       const encoder = new TextEncoder();
-      const storeName = settings?.store_name || 'Skyra Coffee';
+      const storeName = settings?.store_name || 'Bakso Destadion';
 
       const ESC = 0x1B;
       const GS = 0x1D;
@@ -228,7 +230,7 @@ export default function Settings() {
                 {logoPreview ? (
                   <img src={logoPreview} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
-                  <span style={{ fontSize: 40 }}>☕</span>
+                  <img src="/logo.svg" alt="Bakso Destadion" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 )}
               </div>
               <input
@@ -279,7 +281,7 @@ export default function Settings() {
                   className="form-input"
                   value={settings?.store_instagram || ''}
                   onChange={e => setSettings(prev => ({ ...prev, store_instagram: e.target.value }))}
-                  placeholder="@skyra.coffee"
+                  placeholder="@baksodestadion"
                 />
               </div>
             </div>
@@ -439,7 +441,7 @@ export default function Settings() {
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
                   type="color"
-                  value={settings?.brand_color || '#d4a843'}
+                  value={settings?.brand_color || '#14b8a6'}
                   onChange={e => setSettings(prev => ({ ...prev, brand_color: e.target.value }))}
                   style={{
                     width: 48, height: 48, border: '2px solid var(--border-color)',
@@ -450,15 +452,15 @@ export default function Settings() {
                 <div style={{ flex: 1 }}>
                   <input
                     className="form-input"
-                    value={settings?.brand_color || '#d4a843'}
+                    value={settings?.brand_color || '#14b8a6'}
                     onChange={e => setSettings(prev => ({ ...prev, brand_color: e.target.value }))}
-                    placeholder="#d4a843"
+                    placeholder="#14b8a6"
                     style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}
                   />
                 </div>
                 <button
                   className="btn btn-secondary btn-sm"
-                  onClick={() => setSettings(prev => ({ ...prev, brand_color: '#d4a843' }))}
+                  onClick={() => setSettings(prev => ({ ...prev, brand_color: '#14b8a6' }))}
                   title="Reset ke default"
                 >
                   Reset
@@ -466,7 +468,7 @@ export default function Settings() {
               </div>
               {/* Color presets */}
               <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                {['#d4a843', '#e74c3c', '#3498db', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#f39c12'].map(color => (
+                {['#14b8a6', '#0d9488', '#d4a843', '#e74c3c', '#3498db', '#2ecc71', '#9b59b6', '#e67e22'].map(color => (
                   <button
                     key={color}
                     onClick={() => setSettings(prev => ({ ...prev, brand_color: color }))}

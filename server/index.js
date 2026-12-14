@@ -94,7 +94,7 @@ async function start() {
 
   // Start server
   app.listen(PORT, () => {
-    console.log(`☕ Skyra Coffee Server running on http://localhost:${PORT}`);
+    console.log(`🍜 Bakso Destadion Server running on http://localhost:${PORT}`);
   });
 }
 

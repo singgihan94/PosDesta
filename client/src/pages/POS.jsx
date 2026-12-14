@@ -22,7 +22,7 @@ export default function POS() {
   const [showModifier, setShowModifier] = useState(null);
   const [showOpenShift, setShowOpenShift] = useState(false);
   const [discount, setDiscount] = useState(0);
-  const [storeSettings, setStoreSettings] = useState({ store_name: 'Skyra Coffee', store_instagram: '@skyra.coffee', receipt_footer: 'Terima Kasih!', store_address: '' });
+  const [storeSettings, setStoreSettings] = useState({ store_name: 'Bakso Destadion', store_instagram: '@baksodestadion', receipt_footer: 'Terima Kasih!', store_address: '' });
   const { btStatus, sendToPrinter } = useBluetooth();
 
   useEffect(() => {
@@ -437,7 +437,7 @@ export default function POS() {
             <div className="modal-body">
               <div className="receipt">
                 <div className="receipt-header">
-                  <h3>☕ {storeSettings.store_name}</h3>
+                  <h3>🍜 {storeSettings.store_name}</h3>
                   {storeSettings.store_address && <p style={{ fontSize: '0.7rem', color: '#888' }}>{storeSettings.store_address}</p>}
                   <p style={{ fontSize: '0.75rem', color: '#888' }}>{showReceipt.invoice_no}</p>
                   <p style={{ fontSize: '0.75rem', color: '#888' }}>{new Date(showReceipt.sold_at).toLocaleString('id-ID')}</p>
@@ -479,7 +479,7 @@ export default function POS() {
         {showReceipt && (
           <div className="receipt-print">
             <div className="center">
-              <h2 style={{ margin: '0 0 4px 0' }}>☕ {storeSettings.store_name}</h2>
+              <h2 style={{ margin: '0 0 4px 0' }}>🍜 {storeSettings.store_name}</h2>
               {storeSettings.store_address && <p style={{ fontSize: '8pt', margin: 0 }}>{storeSettings.store_address}</p>}
               <p style={{ fontSize: '9pt', margin: 0 }}>{showReceipt.invoice_no}</p>
               <p style={{ fontSize: '8pt', margin: 0 }}>{new Date(showReceipt.sold_at).toLocaleString('id-ID')}</p>

@@ -15,10 +15,10 @@ router.get('/public', async (req, res) => {
   try {
     const settings = await db.prepare('SELECT store_name, store_logo_url, theme_mode, brand_color, bg_image_url FROM store_settings WHERE id = 1').get();
     res.json(settings || {
-      store_name: 'Skyra Coffee',
+      store_name: 'Bakso Destadion',
       store_logo_url: '',
       theme_mode: 'dark',
-      brand_color: '#d4a843',
+      brand_color: '#14b8a6',
       bg_image_url: ''
     });
   } catch (err) {
@@ -31,10 +31,10 @@ router.get('/', authenticate, async (req, res) => {
   try {
     const settings = await db.prepare('SELECT * FROM store_settings WHERE id = 1').get();
     res.json(settings || {
-      store_name: 'Skyra Coffee',
+      store_name: 'Bakso Destadion',
       store_address: '',
       store_phone: '',
-      store_instagram: '@skyra.coffee',
+      store_instagram: '@baksodestadion',
       store_logo_url: '',
       receipt_footer: 'Terima Kasih!'
     });
@@ -62,7 +62,7 @@ router.put('/', authenticate, requirePermission('manage_settings'), async (req, 
         updated_at = datetime('now', 'localtime')
       WHERE id = 1
     `).run(
-      store_name || 'Skyra Coffee',
+      store_name || 'Bakso Destadion',
       store_address || '',
       store_phone || '',
       store_instagram || '',
@@ -70,7 +70,7 @@ router.put('/', authenticate, requirePermission('manage_settings'), async (req, 
       receipt_footer || 'Terima Kasih!',
       system_password || '123456',
       req.body.theme_mode || 'dark',
-      req.body.brand_color || '#d4a843'
+      req.body.brand_color || '#14b8a6'
     );
 
     const updated = await db.prepare('SELECT * FROM store_settings WHERE id = 1').get();

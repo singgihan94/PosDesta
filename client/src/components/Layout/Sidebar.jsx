@@ -75,7 +75,7 @@ export default function Sidebar({ open, onClose }) {
               style={{ objectFit: 'cover' }} 
             />
           ) : (
-            <div className="logo-icon">☕</div>
+            <img src="/logo.svg" alt="Bakso Destadion" className="logo-icon" style={{ objectFit: 'cover' }} />
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
             <h1 style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{theme.storeName}</h1>
