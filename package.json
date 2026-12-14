@@ -8,7 +8,7 @@
     "server": "cd server && node index.js",
     "client": "cd client && npm run dev",
     "install:all": "npm install && cd server && npm install && cd ../client && npm install",
-    "build": "npm install && npm install --prefix server && npm install --prefix client && npm run build --prefix client",
+    "build": "npm install --omit=dev && npm install --prefix server --omit=dev && npm install --prefix client --include=dev && npm run build --prefix client",
     "start": "cd server && node index.js"
   },
   "devDependencies": {
