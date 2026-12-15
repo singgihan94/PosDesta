@@ -4,6 +4,7 @@ import { api, formatRp, resolveAssetUrl } from '../api';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useShift } from '../context/ShiftContext';
 import ShiftModal from '../components/ShiftModal';
+import BluetoothPrinterModal from '../components/BluetoothPrinterModal';
 import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock, MessageSquare, Bluetooth } from 'lucide-react';
 import { generateDynamicQRIS } from '../utils/qris';
 import { imageToEscPos } from '../utils/printImage';
@@ -21,6 +22,7 @@ export default function POS() {
   const [showReceipt, setShowReceipt] = useState(null);
   const [showModifier, setShowModifier] = useState(null);
   const [showOpenShift, setShowOpenShift] = useState(false);
+  const [showBtModal, setShowBtModal] = useState(false);
   const [discount, setDiscount] = useState(0);
   const [storeSettings, setStoreSettings] = useState({ store_name: 'Bakso Destadion', store_instagram: '@baksodestadion', receipt_footer: 'Terima Kasih!', store_address: '' });
   const { btStatus, connectBluetooth, sendToPrinter } = useBluetooth();
@@ -532,14 +534,9 @@ export default function POS() {
               {btStatus !== 'connected' && (
                 <button
                   className="btn btn-secondary"
-                  onClick={() => connectBluetooth().catch(err => {
-                    if (err.name !== 'NotFoundError' && !err.message?.includes('User cancelled')) {
-                      alert(`Gagal menghubungkan printer: ${err.message}`);
-                    }
-                  })}
-                  disabled={btStatus === 'connecting'}
+                  onClick={() => setShowBtModal(true)}
                 >
-                  <Bluetooth size={16} /> {btStatus === 'connecting' ? 'Menghubungkan...' : 'Hubungkan BT'}
+                  <Bluetooth size={16} /> Pilih Printer BT
                 </button>
               )}
               <button className="btn btn-secondary" onClick={() => handlePrint(showReceipt)}><Printer size={16} /> Cetak Struk</button>
@@ -606,6 +603,10 @@ export default function POS() {
           onClose={() => navigate('/')} 
           onComplete={() => setShowOpenShift(false)} 
         />
+      )}
+
+      {showBtModal && (
+        <BluetoothPrinterModal onClose={() => setShowBtModal(false)} />
       )}
     </div>
   );

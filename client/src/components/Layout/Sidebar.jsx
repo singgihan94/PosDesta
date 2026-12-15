@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useShift } from '../../context/ShiftContext';
+import { useBluetooth } from '../../context/BluetoothContext';
 import { resolveAssetUrl } from '../../api';
 import ShiftModal from '../ShiftModal';
+import BluetoothPrinterModal from '../BluetoothPrinterModal';
 import {
   LayoutDashboard, ShoppingCart, Coffee, Package, BookOpen,
   Truck, ClipboardList, BarChart3, Settings, Users, Layers,
@@ -42,7 +44,9 @@ export default function Sidebar({ open, onClose }) {
   const { user, logout, isAdmin } = useAuth();
   const { theme } = useTheme();
   const { currentShift } = useShift();
+  const { btStatus, btDeviceName } = useBluetooth();
   const [showShiftModal, setShowShiftModal] = useState(null);
+  const [showBtModal, setShowBtModal] = useState(false);
   const location = useLocation();
 
   const filteredSections = sections.map(section => ({
@@ -105,7 +109,22 @@ export default function Sidebar({ open, onClose }) {
           ))}
         </nav>
 
-        <div className="sidebar-shift-status" style={{ padding: '12px 20px', borderTop: '1px solid var(--border-color)', marginBottom: 8 }}>
+        <div className="sidebar-shift-status" style={{ padding: '12px 20px', borderTop: '1px solid var(--border-color)', marginBottom: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button
+            className="btn btn-secondary btn-sm"
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              borderColor: btStatus === 'connected' ? 'var(--success)' : undefined,
+              color: btStatus === 'connected' ? 'var(--success)' : undefined
+            }}
+            onClick={() => setShowBtModal(true)}
+          >
+            <Printer size={14} /> {btStatus === 'connected' ? `Printer: ${btDeviceName || 'Terhubung'}` : 'Printer Bluetooth'}
+          </button>
           <button 
             className={`btn btn-${currentShift ? 'danger' : 'success'} btn-sm`} 
             style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
@@ -135,6 +154,10 @@ export default function Sidebar({ open, onClose }) {
           onClose={() => setShowShiftModal(null)} 
           onComplete={() => setShowShiftModal(null)}
         />
+      )}
+
+      {showBtModal && (
+        <BluetoothPrinterModal onClose={() => setShowBtModal(false)} />
       )}
     </>
   );

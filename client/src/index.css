@@ -1175,6 +1175,8 @@ a:hover { color: var(--accent-gold-hover); }
 
 /* ─── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 768px) {
+  .topbar-clock { display: none; }
+  .app-topbar { padding: 0 12px; }
   .app-sidebar {
     position: fixed;
     left: 0;
