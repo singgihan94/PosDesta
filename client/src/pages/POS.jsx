@@ -4,7 +4,7 @@ import { api, formatRp, resolveAssetUrl } from '../api';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useShift } from '../context/ShiftContext';
 import ShiftModal from '../components/ShiftModal';
-import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock, MessageSquare } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock, MessageSquare, Bluetooth } from 'lucide-react';
 import { generateDynamicQRIS } from '../utils/qris';
 import { imageToEscPos } from '../utils/printImage';
 
@@ -23,7 +23,7 @@ export default function POS() {
   const [showOpenShift, setShowOpenShift] = useState(false);
   const [discount, setDiscount] = useState(0);
   const [storeSettings, setStoreSettings] = useState({ store_name: 'Bakso Destadion', store_instagram: '@baksodestadion', receipt_footer: 'Terima Kasih!', store_address: '' });
-  const { btStatus, sendToPrinter } = useBluetooth();
+  const { btStatus, connectBluetooth, sendToPrinter } = useBluetooth();
 
   useEffect(() => {
     // Check if shift is closed then show modal
@@ -527,6 +527,19 @@ export default function POS() {
               </div>
             </div>
             <div className="modal-footer">
+              {btStatus !== 'connected' && (
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => connectBluetooth().catch(err => {
+                    if (err.name !== 'NotFoundError' && !err.message?.includes('User cancelled')) {
+                      alert(`Gagal menghubungkan printer: ${err.message}`);
+                    }
+                  })}
+                  disabled={btStatus === 'connecting'}
+                >
+                  <Bluetooth size={16} /> {btStatus === 'connecting' ? 'Menghubungkan...' : 'Hubungkan BT'}
+                </button>
+              )}
               <button className="btn btn-secondary" onClick={() => handlePrint(showReceipt)}><Printer size={16} /> Cetak Struk</button>
               <button className="btn btn-primary" onClick={() => setShowReceipt(null)}>Selesai</button>
             </div>
@@ -646,7 +659,7 @@ function PaymentModal({ total, subtotal, discount, cart, paymentMethods, storeSe
   }
 
   async function handlePrintQR() {
-    if (btStatus !== 'connected') return alert('Printer belum terhubung! Silakan hubungkan di menu Pengaturan.');
+    if (btStatus !== 'connected') return alert('Printer belum terhubung! Silakan klik tombol "Printer BT" di bar atas.');
     if (!storeSettings?.qris_base_string) return alert('QRIS belum dikonfigurasi.');
 
     try {

@@ -61,7 +61,7 @@ export default function Transactions() {
 
   async function handlePrint(receipt) {
     if (btStatus !== 'connected') {
-      return alert('Printer tidak terhubung! Silakan hubungkan di layar POS atau Pengaturan terlebih dahulu.');
+      return alert('Printer tidak terhubung! Silakan klik tombol "Printer BT" di pojok kanan atas untuk menghubungkan.');
     }
     
     try {
