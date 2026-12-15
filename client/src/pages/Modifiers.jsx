@@ -4,10 +4,12 @@ import { Plus, Edit2, Trash2, X, Package, Save } from 'lucide-react';
 
 export default function Modifiers() {
   const [groups, setGroups] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [filterProd, setFilterProd] = useState('all');
   const [ingredients, setIngredients] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', type: '', is_required: false, is_multiple: false });
+  const [form, setForm] = useState({ name: '', type: '', product_id: '', is_required: false, is_multiple: false });
   const [showOptModal, setShowOptModal] = useState(null);
   const [optForm, setOptForm] = useState({ name: '', price_adjustment: 0 });
   const [editingOpt, setEditingOpt] = useState(null);
@@ -17,11 +19,13 @@ export default function Modifiers() {
 
   useEffect(() => { load(); }, []);
   async function load() {
-    const [g, ing] = await Promise.all([
+    const [g, p, ing] = await Promise.all([
       api.get('/api/modifiers/groups'),
+      api.get('/api/products').catch(() => []),
       api.get('/api/ingredients').catch(() => [])
     ]);
     setGroups(g);
+    setProducts(Array.isArray(p) ? p : []);
     setIngredients(Array.isArray(ing) ? ing : []);
   }
 
@@ -54,8 +58,9 @@ export default function Modifiers() {
 
   async function saveGroup(e) {
     e.preventDefault();
-    if (editing) { await api.put(`/api/modifiers/groups/${editing.id}`, form); }
-    else { await api.post('/api/modifiers/groups', form); }
+    const payload = { ...form, product_id: form.product_id ? parseInt(form.product_id) : null };
+    if (editing) { await api.put(`/api/modifiers/groups/${editing.id}`, payload); }
+    else { await api.post('/api/modifiers/groups', payload); }
     setShowModal(false); load();
   }
 
@@ -71,30 +76,46 @@ export default function Modifiers() {
 
   async function deleteOption(id) { if (confirm('Hapus option?')) { await api.delete(`/api/modifiers/options/${id}`); load(); } }
 
+  const filteredGroups = groups.filter(g => {
+    if (filterProd === 'all') return true;
+    if (filterProd === 'global') return !g.product_id;
+    return String(g.product_id) === filterProd;
+  });
+
   return (
     <div className="animate-in">
       <div className="page-header">
         <div>
           <h1 className="page-title">Modifier</h1>
           <p className="text-muted" style={{ fontSize: '0.85rem', marginTop: 4 }}>
-            Buat opsi custom bebas untuk semua menu (mis. Varian Rasa Cuimie, Kuah, Topping, Hot/Ice, Less Sugar, Level Pedas), lalu pasang ke tiap menu di halaman <b>Menu</b>.
+            Setiap menu memiliki grup opsinya sendiri-sendiri (atau pakai Template Global). Anda juga bisa menambahkannya langsung saat edit tiap menu di halaman <b>Menu</b>.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => { setForm({ name: '', type: '', is_required: false, is_multiple: false }); setEditing(null); setShowModal(true); }}><Plus size={16} /> Tambah Group</button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <select className="form-select" value={filterProd} onChange={e => setFilterProd(e.target.value)} style={{ minWidth: 180 }}>
+            <option value="all">Semua Menu &amp; Template</option>
+            <option value="global">Template Global</option>
+            {products.map(p => <option key={p.id} value={String(p.id)}>Menu: {p.name}</option>)}
+          </select>
+          <button className="btn btn-primary" onClick={() => { setForm({ name: '', type: '', product_id: filterProd !== 'all' && filterProd !== 'global' ? filterProd : '', is_required: false, is_multiple: false }); setEditing(null); setShowModal(true); }}><Plus size={16} /> Tambah Group</button>
+        </div>
       </div>
 
-      {groups.map(g => (
+      {filteredGroups.map(g => (
         <div key={g.id} className="card" style={{ marginBottom: 16 }}>
           <div className="card-header">
-            <div>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <span className="card-title">{g.name}</span>
-              <span className="text-muted" style={{ marginLeft: 8, fontSize: '0.75rem' }}>
+              <span className={`badge ${g.product_name ? 'badge-info' : 'badge-gold'}`} style={{ fontSize: '0.7rem' }}>
+                {g.product_name ? `Menu: ${g.product_name}` : 'Template Global'}
+              </span>
+              <span className="text-muted" style={{ fontSize: '0.75rem' }}>
                 {g.is_required ? 'Wajib' : 'Opsional'} • {g.is_multiple ? 'Pilih banyak' : 'Pilih satu'}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button className="btn btn-secondary btn-sm" onClick={() => { setOptForm({ name: '', price_adjustment: 0 }); setEditingOpt(null); setShowOptModal(g.id); }}><Plus size={14} /> Option</button>
-              <button className="btn btn-ghost btn-icon" onClick={() => { setForm({ name: g.name, type: g.type || '', is_required: !!g.is_required, is_multiple: !!g.is_multiple }); setEditing(g); setShowModal(true); }}><Edit2 size={14} /></button>
+              <button className="btn btn-ghost btn-icon" onClick={() => { setForm({ name: g.name, type: g.type || '', product_id: g.product_id ? String(g.product_id) : '', is_required: !!g.is_required, is_multiple: !!g.is_multiple }); setEditing(g); setShowModal(true); }}><Edit2 size={14} /></button>
               <button className="btn btn-ghost btn-icon" onClick={() => deleteGroup(g.id)}><Trash2 size={14} /></button>
             </div>
           </div>
@@ -119,6 +140,15 @@ export default function Modifiers() {
             <form onSubmit={saveGroup}>
               <div className="modal-body">
                 <div className="form-group"><label className="form-label">Nama *</label><input className="form-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
+                {!editing && (
+                  <div className="form-group">
+                    <label className="form-label">Khusus Menu</label>
+                    <select className="form-select" value={form.product_id} onChange={e => setForm({ ...form, product_id: e.target.value })}>
+                      <option value="">Template Global (bisa disalin ke menu mana saja)</option>
+                      {products.map(p => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div className="form-group"><label className="form-label">Tipe</label><input className="form-input" placeholder="e.g. rasa, varian, topping, suhu, pedas" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} /></div>
                 <div className="form-inline">
                   <label><input type="checkbox" checked={form.is_required} onChange={e => setForm({ ...form, is_required: e.target.checked })} /> Wajib pilih</label>

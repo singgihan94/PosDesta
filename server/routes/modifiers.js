@@ -9,7 +9,24 @@ const router = express.Router();
 // GET /api/modifiers/groups
 router.get('/groups', authenticate, async (req, res) => {
   try {
-    const groups = await db.prepare('SELECT * FROM modifier_groups WHERE is_active = 1 ORDER BY name').all();
+    const { product_id, scope } = req.query;
+    let sql = `
+      SELECT mg.*, p.name as product_name
+      FROM modifier_groups mg
+      LEFT JOIN products p ON mg.product_id = p.id
+      WHERE mg.is_active = 1
+    `;
+    const params = [];
+
+    if (product_id) {
+      sql += ` AND (mg.product_id = ? OR mg.id IN (SELECT group_id FROM product_modifier_groups WHERE product_id = ?))`;
+      params.push(product_id, product_id);
+    } else if (scope === 'global') {
+      sql += ` AND mg.product_id IS NULL`;
+    }
+
+    sql += ' ORDER BY mg.name';
+    const groups = await db.prepare(sql).all(...params);
     const optionStmt = db.prepare('SELECT * FROM modifier_options WHERE group_id = ? AND is_active = 1 ORDER BY name');
     const result = await Promise.all(groups.map(async g => ({ ...g, options: await optionStmt.all(g.id) })));
     res.json(result);
@@ -21,12 +38,21 @@ router.get('/groups', authenticate, async (req, res) => {
 // POST /api/modifiers/groups
 router.post('/groups', authenticate, requirePermission('manage_menu'), async (req, res) => {
   try {
-    const { name, type, is_required, is_multiple } = req.body;
+    const { name, type, is_required, is_multiple, product_id } = req.body;
     if (!name) return res.status(400).json({ error: 'Nama group wajib.' });
+    const prodId = product_id ? Number(product_id) : null;
     const result = await db.prepare(
-      'INSERT INTO modifier_groups (name, type, is_required, is_multiple) VALUES (?, ?, ?, ?)'
-    ).run(name, type || null, is_required ? 1 : 0, is_multiple ? 1 : 0);
-    res.status(201).json({ id: result.lastInsertRowid, name });
+      'INSERT INTO modifier_groups (name, type, is_required, is_multiple, product_id) VALUES (?, ?, ?, ?, ?)'
+    ).run(name, type || null, is_required ? 1 : 0, is_multiple ? 1 : 0, prodId);
+
+    if (prodId && result.lastInsertRowid) {
+      const existingLink = await db.prepare('SELECT id FROM product_modifier_groups WHERE product_id = ? AND group_id = ?').get(prodId, result.lastInsertRowid);
+      if (!existingLink) {
+        await db.prepare('INSERT INTO product_modifier_groups (product_id, group_id, sort_order) VALUES (?, ?, 0)').run(prodId, result.lastInsertRowid);
+      }
+    }
+
+    res.status(201).json({ id: result.lastInsertRowid, name, product_id: prodId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

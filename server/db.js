@@ -261,6 +261,12 @@ async function initDb() {
         columns: [
           { name: 'permissions', def: "TEXT DEFAULT '[]'" }
         ]
+      },
+      {
+        table: 'modifier_groups',
+        columns: [
+          { name: 'product_id', def: 'INTEGER' }
+        ]
       }
     ];
 

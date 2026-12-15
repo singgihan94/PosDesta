@@ -164,7 +164,21 @@ router.put('/:id', authenticate, requirePermission('manage_menu'), upload.single
 // DELETE /api/products/:id
 router.delete('/:id', authenticate, requirePermission('manage_menu'), async (req, res) => {
   try {
-    await db.prepare('DELETE FROM products WHERE id = ?').run(req.params.id);
+    const prodId = req.params.id;
+    const ownedGroups = await db.prepare('SELECT id FROM modifier_groups WHERE product_id = ?').all(prodId);
+    for (const g of ownedGroups) {
+      const usedInSales = await db.prepare(`
+        SELECT sim.id FROM sale_item_modifiers sim
+        JOIN modifier_options mo ON sim.option_id = mo.id
+        WHERE mo.group_id = ? LIMIT 1
+      `).get(g.id);
+      if (usedInSales) {
+        await db.prepare('UPDATE modifier_groups SET is_active = 0, product_id = NULL WHERE id = ?').run(g.id);
+      } else {
+        await db.prepare('DELETE FROM modifier_groups WHERE id = ?').run(g.id);
+      }
+    }
+    await db.prepare('DELETE FROM products WHERE id = ?').run(prodId);
     res.json({ message: 'Menu berhasil dihapus.' });
   } catch (err) {
     res.status(500).json({ error: err.message });

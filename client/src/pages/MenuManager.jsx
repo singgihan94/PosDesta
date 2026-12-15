@@ -5,7 +5,9 @@ import { Plus, Edit2, Trash2, X, Search, SlidersHorizontal } from 'lucide-react'
 export default function MenuManager() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [modifierGroups, setModifierGroups] = useState([]);
+  const [menuModGroups, setMenuModGroups] = useState([]);
+  const [globalTemplates, setGlobalTemplates] = useState([]);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [selectedModGroups, setSelectedModGroups] = useState([]);
   const [showQuickMod, setShowQuickMod] = useState(false);
   const [editingModGroup, setEditingModGroup] = useState(null);
@@ -21,19 +23,21 @@ export default function MenuManager() {
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const [p, c, m] = await Promise.all([
+    const [p, c, gt] = await Promise.all([
       api.get('/api/products'),
       api.get('/api/categories'),
-      api.get('/api/modifiers/groups').catch(() => [])
+      api.get('/api/modifiers/groups?scope=global').catch(() => [])
     ]);
     setProducts(p);
     setCategories(c);
-    setModifierGroups(Array.isArray(m) ? m.filter(g => g.is_active) : []);
+    setGlobalTemplates(Array.isArray(gt) ? gt : []);
   }
 
   function openNew() {
     setForm({ name: '', category_id: categories[0]?.id || '', selling_price: '', sku: '', description: '' });
+    setMenuModGroups([]);
     setSelectedModGroups([]);
+    setShowTemplates(false);
     setShowQuickMod(false);
     setEditingModGroup(null);
     setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
@@ -48,13 +52,19 @@ export default function MenuManager() {
     setEditing(p);
     setFile(null);
     setPreview(p.image_url ? resolveAssetUrl(p.image_url) : null);
+    setMenuModGroups([]);
     setSelectedModGroups([]);
+    setShowTemplates(false);
     setShowQuickMod(false);
     setEditingModGroup(null);
     setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
     setShowModal(true);
     try {
-      const links = await api.get(`/api/modifiers/product/${p.id}`);
+      const [prodGroups, links] = await Promise.all([
+        api.get(`/api/modifiers/groups?product_id=${p.id}`),
+        api.get(`/api/modifiers/product/${p.id}`)
+      ]);
+      setMenuModGroups(Array.isArray(prodGroups) ? prodGroups : []);
       setSelectedModGroups(links.map(l => l.group_id));
     } catch (err) {
       console.error('Failed to load product modifiers:', err);
@@ -79,19 +89,75 @@ export default function MenuManager() {
   }
 
   async function handleDeleteModGroup(g) {
-    if (!window.confirm(`Hapus grup opsi "${g.name}" secara permanen?`)) return;
-    try {
-      await api.delete(`/api/modifiers/groups/${g.id}`);
+    if (!window.confirm(`Hapus grup opsi "${g.name}" dari menu ini?`)) return;
+    if (g.id < 0) {
+      // Unsaved group on a new product
+      setMenuModGroups(prev => prev.filter(item => item.id !== g.id));
       setSelectedModGroups(prev => prev.filter(id => id !== g.id));
       if (editingModGroup?.id === g.id) {
         setEditingModGroup(null);
         setShowQuickMod(false);
       }
-      const freshGroups = await api.get('/api/modifiers/groups');
-      setModifierGroups(Array.isArray(freshGroups) ? freshGroups.filter(item => item.is_active) : []);
+      return;
+    }
+
+    try {
+      if (editing && g.product_id !== editing.id) {
+        // Shared global template linked to this menu: just unlink from this menu!
+        const remaining = selectedModGroups.filter(id => id !== g.id);
+        await api.put(`/api/modifiers/product/${editing.id}`, {
+          groups: remaining.map((gid, idx) => ({ group_id: gid, sort_order: idx }))
+        });
+        setMenuModGroups(prev => prev.filter(item => item.id !== g.id));
+        setSelectedModGroups(remaining);
+      } else {
+        await api.delete(`/api/modifiers/groups/${g.id}`);
+        setMenuModGroups(prev => prev.filter(item => item.id !== g.id));
+        setSelectedModGroups(prev => prev.filter(id => id !== g.id));
+      }
+      if (editingModGroup?.id === g.id) {
+        setEditingModGroup(null);
+        setShowQuickMod(false);
+      }
       load();
     } catch (err) {
       alert(err.message || 'Gagal menghapus grup opsi.');
+    }
+  }
+
+  async function handleCloneTemplate(tpl) {
+    setCreatingMod(true);
+    try {
+      const opts = (tpl.options || []).map(o => ({ name: o.name, price_adjustment: o.price_adjustment || 0 }));
+      if (!editing) {
+        const tempId = -Date.now();
+        const cloned = { id: tempId, name: tpl.name, type: tpl.type || 'custom', is_required: !!tpl.is_required, is_multiple: !!tpl.is_multiple, options: opts };
+        setMenuModGroups(prev => [...prev, cloned]);
+        setSelectedModGroups(prev => [...prev, tempId]);
+      } else {
+        const createdGroup = await api.post('/api/modifiers/groups', {
+          name: tpl.name,
+          type: tpl.type || 'custom',
+          is_required: !!tpl.is_required,
+          is_multiple: !!tpl.is_multiple,
+          product_id: editing.id
+        });
+        for (const opt of opts) {
+          await api.post('/api/modifiers/options', {
+            group_id: createdGroup.id,
+            name: opt.name,
+            price_adjustment: opt.price_adjustment
+          });
+        }
+        const prodGroups = await api.get(`/api/modifiers/groups?product_id=${editing.id}`);
+        setMenuModGroups(Array.isArray(prodGroups) ? prodGroups : []);
+        setSelectedModGroups(prev => [...prev, createdGroup.id]);
+      }
+      setShowTemplates(false);
+    } catch (err) {
+      alert(err.message || 'Gagal menyalin template.');
+    } finally {
+      setCreatingMod(false);
     }
   }
 
@@ -109,6 +175,34 @@ export default function MenuManager() {
       };
     }).filter(o => o.name);
 
+    // If creating a new menu (no product.id yet), keep locally until menu is saved
+    if (!editing) {
+      if (editingModGroup) {
+        setMenuModGroups(prev => prev.map(g => g.id === editingModGroup.id ? {
+          ...g,
+          name: groupName,
+          is_required: quickMod.is_required,
+          is_multiple: quickMod.is_multiple,
+          options: parsedOpts
+        } : g));
+      } else {
+        const tempId = -Date.now();
+        setMenuModGroups(prev => [...prev, {
+          id: tempId,
+          name: groupName,
+          type: 'custom',
+          is_required: quickMod.is_required,
+          is_multiple: quickMod.is_multiple,
+          options: parsedOpts
+        }]);
+        setSelectedModGroups(prev => [...prev, tempId]);
+      }
+      setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+      setEditingModGroup(null);
+      setShowQuickMod(false);
+      return;
+    }
+
     setCreatingMod(true);
     try {
       if (editingModGroup) {
@@ -123,13 +217,11 @@ export default function MenuManager() {
         const existingOpts = editingModGroup.options || [];
         const targetNames = new Set(parsedOpts.map(o => o.name.toLowerCase()));
 
-        // Delete removed options
         for (const oldOpt of existingOpts) {
           if (!targetNames.has(oldOpt.name.toLowerCase())) {
             await api.delete(`/api/modifiers/options/${oldOpt.id}`);
           }
         }
-        // Update or add options
         for (const opt of parsedOpts) {
           const match = existingOpts.find(o => o.name.toLowerCase() === opt.name.toLowerCase());
           if (match) {
@@ -151,7 +243,8 @@ export default function MenuManager() {
           name: groupName,
           type: 'custom',
           is_required: quickMod.is_required,
-          is_multiple: quickMod.is_multiple
+          is_multiple: quickMod.is_multiple,
+          product_id: editing.id
         });
 
         for (const opt of parsedOpts) {
@@ -164,8 +257,8 @@ export default function MenuManager() {
         setSelectedModGroups(prev => [...prev, createdGroup.id]);
       }
 
-      const freshGroups = await api.get('/api/modifiers/groups');
-      setModifierGroups(Array.isArray(freshGroups) ? freshGroups.filter(g => g.is_active) : []);
+      const freshGroups = await api.get(`/api/modifiers/groups?product_id=${editing.id}`);
+      setMenuModGroups(Array.isArray(freshGroups) ? freshGroups : []);
       setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
       setEditingModGroup(null);
       setShowQuickMod(false);
@@ -196,17 +289,41 @@ export default function MenuManager() {
       if (file) formData.append('image', file);
 
       let productId;
+      let finalSelectedIds = [...selectedModGroups];
+
       if (editing) {
         await api.put(`/api/products/${editing.id}`, formData);
         productId = editing.id;
       } else {
         const created = await api.post('/api/products', formData);
         productId = created.id;
+
+        // Persist any temporary per-menu modifier groups created before saving the new menu
+        const tempGroups = menuModGroups.filter(g => g.id < 0);
+        const idMap = new Map();
+        for (const tg of tempGroups) {
+          const cg = await api.post('/api/modifiers/groups', {
+            name: tg.name,
+            type: tg.type || 'custom',
+            is_required: tg.is_required,
+            is_multiple: tg.is_multiple,
+            product_id: productId
+          });
+          for (const opt of (tg.options || [])) {
+            await api.post('/api/modifiers/options', {
+              group_id: cg.id,
+              name: opt.name,
+              price_adjustment: opt.price_adjustment || 0
+            });
+          }
+          idMap.set(tg.id, cg.id);
+        }
+        finalSelectedIds = finalSelectedIds.map(id => idMap.get(id) || id).filter(id => id > 0);
       }
 
       if (productId) {
         await api.put(`/api/modifiers/product/${productId}`, {
-          groups: selectedModGroups.map((gid, idx) => ({ group_id: gid, sort_order: idx }))
+          groups: finalSelectedIds.map((gid, idx) => ({ group_id: gid, sort_order: idx }))
         });
       }
 
@@ -328,28 +445,60 @@ export default function MenuManager() {
                 </div>
 
                 <div className="form-group" style={{ marginTop: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
                     <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
-                      <SlidersHorizontal size={14} /> Keterangan / Opsi Custom Menu
+                      <SlidersHorizontal size={14} /> Opsi Custom Khusus Menu Ini
                     </label>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        if (showQuickMod) {
-                          setShowQuickMod(false);
-                          setEditingModGroup(null);
-                          setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
-                        } else {
-                          setEditingModGroup(null);
-                          setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
-                          setShowQuickMod(true);
-                        }
-                      }}
-                    >
-                      <Plus size={12} /> {showQuickMod ? 'Tutup' : 'Buat Opsi Custom'}
-                    </button>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {globalTemplates.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setShowTemplates(v => !v)}
+                        >
+                          {showTemplates ? 'Tutup Template' : 'Salin Template'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          if (showQuickMod) {
+                            setShowQuickMod(false);
+                            setEditingModGroup(null);
+                            setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+                          } else {
+                            setEditingModGroup(null);
+                            setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+                            setShowQuickMod(true);
+                          }
+                        }}
+                      >
+                        <Plus size={12} /> {showQuickMod ? 'Tutup' : 'Tambah Opsi'}
+                      </button>
+                    </div>
                   </div>
+
+                  {showTemplates && globalTemplates.length > 0 && (
+                    <div style={{ background: 'var(--bg-secondary)', padding: 10, borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border-color)', marginBottom: 10 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+                        Klik untuk menyalin sebagai opsi khusus menu ini:
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {globalTemplates.map(tpl => (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={creatingMod}
+                            onClick={() => handleCloneTemplate(tpl)}
+                          >
+                            + {tpl.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {showQuickMod && (
                     <div style={{ background: 'var(--bg-secondary)', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
@@ -388,9 +537,9 @@ export default function MenuManager() {
                     </div>
                   )}
 
-                  {modifierGroups.length > 0 ? (
+                  {menuModGroups.length > 0 ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg-secondary)', padding: 12, borderRadius: 'var(--radius-sm)', maxHeight: 170, overflowY: 'auto' }}>
-                      {modifierGroups.map(g => {
+                      {menuModGroups.map(g => {
                         const checked = selectedModGroups.includes(g.id);
                         return (
                           <div key={g.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
@@ -423,7 +572,7 @@ export default function MenuManager() {
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-icon"
-                                title="Hapus grup opsi"
+                                title="Hapus grup opsi dari menu ini"
                                 onClick={() => handleDeleteModGroup(g)}
                                 style={{ padding: 4, color: 'var(--danger)' }}
                               >
@@ -435,7 +584,7 @@ export default function MenuManager() {
                       })}
                     </div>
                   ) : (
-                    <p className="text-muted" style={{ fontSize: '0.8rem' }}>Belum ada grup opsi. Klik "Buat Opsi Custom" di atas untuk menambahkan.</p>
+                    <p className="text-muted" style={{ fontSize: '0.8rem' }}>Menu ini belum memiliki opsi custom. Klik "+ Tambah Opsi" jika ingin menambahkan.</p>
                   )}
                 </div>
               </div>
