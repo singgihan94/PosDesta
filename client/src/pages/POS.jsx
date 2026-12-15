@@ -62,7 +62,7 @@ export default function POS() {
 
   function addWithModifiers() {
     if (!showModifier) return;
-    const { product, selectedOptions, notes } = showModifier;
+    const { product, selectedOptions, notes, editingKey } = showModifier;
 
     // Validate required modifier groups
     for (const group of (product.modifier_groups || [])) {
@@ -93,6 +93,17 @@ export default function POS() {
     const totalPrice = product.selling_price + extraPrice;
 
     setCart(prev => {
+      if (editingKey) {
+        const editedItem = prev.find(i => i.key === editingKey);
+        const editedQty = editedItem ? editedItem.qty : 1;
+        const withoutEdited = prev.filter(i => i.key !== editingKey);
+        const existingTarget = withoutEdited.find(i => i.key === key);
+        if (existingTarget) {
+          return withoutEdited.map(i => i.key === key ? { ...i, qty: i.qty + editedQty } : i);
+        }
+        return [...withoutEdited, { key, product_id: product.id, name: product.name, price: totalPrice, qty: editedQty, modifier_option_ids: selectedOptions, modifierLabels: labels, notes: cleanNotes }];
+      }
+
       const existing = prev.find(i => i.key === key);
       if (existing) {
         return prev.map(i => i.key === key ? { ...i, qty: i.qty + 1 } : i);
@@ -101,6 +112,20 @@ export default function POS() {
     });
 
     setShowModifier(null);
+  }
+
+  function editCartItem(item) {
+    const product = products.find(p => p.id === item.product_id);
+    if (product?.modifier_groups?.length > 0) {
+      setShowModifier({
+        product,
+        selectedOptions: [...(item.modifier_option_ids || [])],
+        notes: item.notes || '',
+        editingKey: item.key
+      });
+    } else {
+      updateItemNotes(item);
+    }
   }
 
   function updateItemNotes(item) {
@@ -338,7 +363,7 @@ export default function POS() {
                   <button onClick={() => updateQty(item.key, -1)}><Minus size={14} /></button>
                   <span className="qty">{item.qty}</span>
                   <button onClick={() => updateQty(item.key, 1)}><Plus size={14} /></button>
-                  <button onClick={() => updateItemNotes(item)} title="Tambah/ubah keterangan item" style={{ color: item.notes ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
+                  <button onClick={() => editCartItem(item)} title="Ubah opsi / catatan item" style={{ color: (item.notes || item.modifierLabels.length > 0) ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
                     <MessageSquare size={14} />
                   </button>
                   <span style={{ flex: 1 }} />
@@ -433,7 +458,7 @@ export default function POS() {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModifier(null)}>Batal</button>
               <button className="btn btn-primary" onClick={addWithModifiers}>
-                <Plus size={16} /> Tambah ke Order
+                <Plus size={16} /> {showModifier.editingKey ? 'Simpan Perubahan' : 'Tambah ke Order'}
               </button>
             </div>
           </div>

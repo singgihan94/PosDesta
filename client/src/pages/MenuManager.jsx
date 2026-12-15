@@ -7,6 +7,9 @@ export default function MenuManager() {
   const [categories, setCategories] = useState([]);
   const [modifierGroups, setModifierGroups] = useState([]);
   const [selectedModGroups, setSelectedModGroups] = useState([]);
+  const [showQuickMod, setShowQuickMod] = useState(false);
+  const [quickMod, setQuickMod] = useState({ name: '', optionsText: '', is_required: false, is_multiple: false });
+  const [creatingMod, setCreatingMod] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -55,6 +58,46 @@ export default function MenuManager() {
     setSelectedModGroups(prev =>
       prev.includes(groupId) ? prev.filter(id => id !== groupId) : [...prev, groupId]
     );
+  }
+
+  async function handleCreateQuickMod() {
+    const groupName = quickMod.name.trim();
+    const rawOpts = quickMod.optionsText.split(',').map(s => s.trim()).filter(Boolean);
+    if (!groupName) return alert('Nama grup opsi wajib diisi.');
+    if (!rawOpts.length) return alert('Isi minimal 1 pilihan opsi (pisahkan dengan koma).');
+
+    setCreatingMod(true);
+    try {
+      const createdGroup = await api.post('/api/modifiers/groups', {
+        name: groupName,
+        type: 'custom',
+        is_required: quickMod.is_required,
+        is_multiple: quickMod.is_multiple
+      });
+
+      for (const raw of rawOpts) {
+        const parts = raw.split(':');
+        const optName = parts[0].trim();
+        const priceAdj = parts.length > 1 ? (parseFloat(parts[1]) || 0) : 0;
+        if (optName) {
+          await api.post('/api/modifiers/options', {
+            group_id: createdGroup.id,
+            name: optName,
+            price_adjustment: priceAdj
+          });
+        }
+      }
+
+      const freshGroups = await api.get('/api/modifiers/groups');
+      setModifierGroups(Array.isArray(freshGroups) ? freshGroups.filter(g => g.is_active) : []);
+      setSelectedModGroups(prev => [...prev, createdGroup.id]);
+      setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+      setShowQuickMod(false);
+    } catch (err) {
+      alert(err.message || 'Gagal membuat grup opsi.');
+    } finally {
+      setCreatingMod(false);
+    }
   }
 
   function handleFileChange(e) {
@@ -208,11 +251,58 @@ export default function MenuManager() {
                   </div>
                 </div>
 
-                {modifierGroups.length > 0 && (
-                  <div className="form-group" style={{ marginTop: 12 }}>
-                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <SlidersHorizontal size={14} /> Keterangan / Opsi Menu (mis. Hot/Ice, Less Sugar, Level Pedas)
+                <div className="form-group" style={{ marginTop: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                      <SlidersHorizontal size={14} /> Keterangan / Opsi Custom Menu
                     </label>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setShowQuickMod(v => !v)}
+                    >
+                      <Plus size={12} /> {showQuickMod ? 'Tutup' : 'Buat Opsi Custom'}
+                    </button>
+                  </div>
+
+                  {showQuickMod && (
+                    <div style={{ background: 'var(--bg-secondary)', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
+                      <div className="form-group" style={{ marginBottom: 8 }}>
+                        <label className="form-label">Nama Grup Opsi *</label>
+                        <input
+                          className="form-input"
+                          placeholder="Contoh: Varian Rasa Cuimie, Kuah, Topping, Suhu"
+                          value={quickMod.name}
+                          onChange={e => setQuickMod(prev => ({ ...prev, name: e.target.value }))}
+                        />
+                      </div>
+                      <div className="form-group" style={{ marginBottom: 8 }}>
+                        <label className="form-label">Daftar Pilihan (pisah dengan koma) *</label>
+                        <input
+                          className="form-input"
+                          placeholder="Contoh: Original, Yamin, Mala atau Telur:+4000, Pangsit:+3000"
+                          value={quickMod.optionsText}
+                          onChange={e => setQuickMod(prev => ({ ...prev, optionsText: e.target.value }))}
+                        />
+                        <small className="text-muted">Tambahkan <code>:harga</code> jika ada biaya ekstra (misal <code>Bakso Urat:+5000</code>).</small>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                        <div style={{ display: 'flex', gap: 12, fontSize: '0.8rem' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+                            <input type="checkbox" checked={quickMod.is_required} onChange={e => setQuickMod(prev => ({ ...prev, is_required: e.target.checked }))} /> Wajib pilih
+                          </label>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+                            <input type="checkbox" checked={quickMod.is_multiple} onChange={e => setQuickMod(prev => ({ ...prev, is_multiple: e.target.checked }))} /> Pilih banyak
+                          </label>
+                        </div>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={handleCreateQuickMod} disabled={creatingMod}>
+                          {creatingMod ? 'Menyimpan...' : 'Simpan Grup Opsi'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {modifierGroups.length > 0 ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg-secondary)', padding: 12, borderRadius: 'var(--radius-sm)', maxHeight: 170, overflowY: 'auto' }}>
                       {modifierGroups.map(g => {
                         const checked = selectedModGroups.includes(g.id);
@@ -236,9 +326,10 @@ export default function MenuManager() {
                         );
                       })}
                     </div>
-                    <small className="text-muted">Opsi baru bisa dibuat/diubah di menu Master Data &rarr; Modifier.</small>
-                  </div>
-                )}
+                  ) : (
+                    <p className="text-muted" style={{ fontSize: '0.8rem' }}>Belum ada grup opsi. Klik "Buat Opsi Custom" di atas untuk menambahkan.</p>
+                  )}
+                </div>
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Batal</button>
