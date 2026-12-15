@@ -4,7 +4,7 @@ import { api, formatRp, resolveAssetUrl } from '../api';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useShift } from '../context/ShiftContext';
 import ShiftModal from '../components/ShiftModal';
-import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock, MessageSquare } from 'lucide-react';
 import { generateDynamicQRIS } from '../utils/qris';
 import { imageToEscPos } from '../utils/printImage';
 
@@ -74,8 +74,9 @@ export default function POS() {
       }
     }
 
+    const cleanNotes = (notes || '').trim();
     const sortedOpts = [...selectedOptions].sort((a, b) => a - b);
-    const key = `${product.id}-${sortedOpts.join('-')}`;
+    const key = `${product.id}-${sortedOpts.join('-')}-${cleanNotes}`;
     let extraPrice = 0;
     const labels = [];
 
@@ -96,10 +97,30 @@ export default function POS() {
       if (existing) {
         return prev.map(i => i.key === key ? { ...i, qty: i.qty + 1 } : i);
       }
-      return [...prev, { key, product_id: product.id, name: product.name, price: totalPrice, qty: 1, modifier_option_ids: selectedOptions, modifierLabels: labels, notes }];
+      return [...prev, { key, product_id: product.id, name: product.name, price: totalPrice, qty: 1, modifier_option_ids: selectedOptions, modifierLabels: labels, notes: cleanNotes }];
     });
 
     setShowModifier(null);
+  }
+
+  function updateItemNotes(item) {
+    const updated = prompt(`Catatan untuk ${item.name}:`, item.notes || '');
+    if (updated === null) return;
+    const cleanNotes = updated.trim();
+    const sortedOpts = [...(item.modifier_option_ids || [])].sort((a, b) => a - b);
+    const newKey = sortedOpts.length > 0
+      ? `${item.product_id}-${sortedOpts.join('-')}-${cleanNotes}`
+      : `${item.product_id}-no-mod-${cleanNotes}`;
+
+    setCart(prev => {
+      const targetOther = prev.find(i => i.key === newKey && i.key !== item.key);
+      if (targetOther) {
+        return prev
+          .map(i => i.key === newKey ? { ...i, qty: i.qty + item.qty } : i)
+          .filter(i => i.key !== item.key);
+      }
+      return prev.map(i => i.key === item.key ? { ...i, key: newKey, notes: cleanNotes } : i);
+    });
   }
 
   function updateQty(key, delta) {
@@ -182,6 +203,9 @@ export default function POS() {
              for(const m of item.modifiers) {
                cmds.push(encoder.encode(`  + ${m.option_name_snapshot}\n`));
              }
+          }
+          if (item.notes) {
+            cmds.push(encoder.encode(`  * ${item.notes}\n`));
           }
         }
 
@@ -305,10 +329,18 @@ export default function POS() {
                 {item.modifierLabels.length > 0 && (
                   <div className="pos-cart-item-mods">{item.modifierLabels.join(', ')}</div>
                 )}
+                {item.notes && (
+                  <div className="pos-cart-item-mods" style={{ fontStyle: 'italic', color: 'var(--accent-gold)' }}>
+                    Catatan: {item.notes}
+                  </div>
+                )}
                 <div className="pos-cart-item-controls">
                   <button onClick={() => updateQty(item.key, -1)}><Minus size={14} /></button>
                   <span className="qty">{item.qty}</span>
                   <button onClick={() => updateQty(item.key, 1)}><Plus size={14} /></button>
+                  <button onClick={() => updateItemNotes(item)} title="Tambah/ubah keterangan item" style={{ color: item.notes ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
+                    <MessageSquare size={14} />
+                  </button>
                   <span style={{ flex: 1 }} />
                   <span className="text-muted" style={{ fontSize: '0.75rem' }}>@{formatRp(item.price)}</span>
                   <button onClick={() => removeItem(item.key)} style={{ color: 'var(--danger)' }}><Trash2 size={14} /></button>
@@ -386,7 +418,7 @@ export default function POS() {
                             });
                           }}
                         >
-                          {opt.name} {opt.price_adjustment > 0 ? `+${formatRp(opt.price_adjustment)}` : ''}
+                          {opt.name} {opt.price_adjustment > 0 ? `+${formatRp(opt.price_adjustment)}` : opt.price_adjustment < 0 ? formatRp(opt.price_adjustment) : ''}
                         </button>
                       );
                     })}
@@ -394,8 +426,8 @@ export default function POS() {
                 </div>
               ))}
               <div className="form-group">
-                <label className="form-label">Catatan</label>
-                <input className="form-input" placeholder="Catatan khusus..." value={showModifier.notes} onChange={e => setShowModifier(prev => ({ ...prev, notes: e.target.value }))} />
+                <label className="form-label">Catatan Khusus Item</label>
+                <input className="form-input" placeholder="Contoh: less sugar, es sedikit, kuah pisah..." value={showModifier.notes} onChange={e => setShowModifier(prev => ({ ...prev, notes: e.target.value }))} />
               </div>
             </div>
             <div className="modal-footer">
@@ -455,6 +487,9 @@ export default function POS() {
                     {item.modifiers?.map((m, j) => (
                       <div key={j} style={{ fontSize: '0.75rem', color: '#888', paddingLeft: 16 }}>+ {m.option_name_snapshot}</div>
                     ))}
+                    {item.notes && (
+                      <div style={{ fontSize: '0.75rem', color: '#888', fontStyle: 'italic', paddingLeft: 16 }}>* {item.notes}</div>
+                    )}
                   </div>
                 ))}
                 <div className="receipt-divider" />
@@ -501,6 +536,9 @@ export default function POS() {
                 {item.modifiers?.map((m, j) => (
                   <div key={j} style={{ fontSize: '8pt', paddingLeft: 8 }}>+ {m.option_name_snapshot}</div>
                 ))}
+                {item.notes && (
+                  <div style={{ fontSize: '8pt', fontStyle: 'italic', paddingLeft: 8 }}>* {item.notes}</div>
+                )}
               </div>
             ))}
             <div className="divider" />

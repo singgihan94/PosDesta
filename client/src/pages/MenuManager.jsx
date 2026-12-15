@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { api, formatRp, resolveAssetUrl } from '../api';
-import { Plus, Edit2, Trash2, X, Search } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Search, SlidersHorizontal } from 'lucide-react';
 
 export default function MenuManager() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [modifierGroups, setModifierGroups] = useState([]);
+  const [selectedModGroups, setSelectedModGroups] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -15,12 +17,45 @@ export default function MenuManager() {
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const [p, c] = await Promise.all([api.get('/api/products'), api.get('/api/categories')]);
-    setProducts(p); setCategories(c);
+    const [p, c, m] = await Promise.all([
+      api.get('/api/products'),
+      api.get('/api/categories'),
+      api.get('/api/modifiers/groups').catch(() => [])
+    ]);
+    setProducts(p);
+    setCategories(c);
+    setModifierGroups(Array.isArray(m) ? m.filter(g => g.is_active) : []);
   }
 
-  function openNew() { setForm({ name: '', category_id: categories[0]?.id || '', selling_price: '', sku: '', description: '' }); setEditing(null); setFile(null); setPreview(null); setShowModal(true); }
-  function openEdit(p) { setForm({ name: p.name, category_id: p.category_id, selling_price: p.selling_price, sku: p.sku || '', description: p.description || '' }); setEditing(p); setFile(null); setPreview(p.image_url ? resolveAssetUrl(p.image_url) : null); setShowModal(true); }
+  function openNew() {
+    setForm({ name: '', category_id: categories[0]?.id || '', selling_price: '', sku: '', description: '' });
+    setSelectedModGroups([]);
+    setEditing(null);
+    setFile(null);
+    setPreview(null);
+    setShowModal(true);
+  }
+
+  async function openEdit(p) {
+    setForm({ name: p.name, category_id: p.category_id, selling_price: p.selling_price, sku: p.sku || '', description: p.description || '' });
+    setEditing(p);
+    setFile(null);
+    setPreview(p.image_url ? resolveAssetUrl(p.image_url) : null);
+    setSelectedModGroups([]);
+    setShowModal(true);
+    try {
+      const links = await api.get(`/api/modifiers/product/${p.id}`);
+      setSelectedModGroups(links.map(l => l.group_id));
+    } catch (err) {
+      console.error('Failed to load product modifiers:', err);
+    }
+  }
+
+  function toggleModGroup(groupId) {
+    setSelectedModGroups(prev =>
+      prev.includes(groupId) ? prev.filter(id => id !== groupId) : [...prev, groupId]
+    );
+  }
 
   function handleFileChange(e) {
     const f = e.target.files[0];
@@ -32,20 +67,35 @@ export default function MenuManager() {
 
   async function handleSave(e) {
     e.preventDefault();
-    const formData = new FormData();
-    formData.append('name', form.name);
-    formData.append('category_id', form.category_id);
-    formData.append('selling_price', parseFloat(form.selling_price) || 0);
-    formData.append('sku', form.sku);
-    formData.append('description', form.description);
-    if (file) formData.append('image', file);
+    try {
+      const formData = new FormData();
+      formData.append('name', form.name);
+      formData.append('category_id', form.category_id);
+      formData.append('selling_price', parseFloat(form.selling_price) || 0);
+      formData.append('sku', form.sku);
+      formData.append('description', form.description);
+      if (file) formData.append('image', file);
 
-    if (editing) {
-      await api.put(`/api/products/${editing.id}`, formData);
-    } else {
-      await api.post('/api/products', formData);
+      let productId;
+      if (editing) {
+        await api.put(`/api/products/${editing.id}`, formData);
+        productId = editing.id;
+      } else {
+        const created = await api.post('/api/products', formData);
+        productId = created.id;
+      }
+
+      if (productId) {
+        await api.put(`/api/modifiers/product/${productId}`, {
+          groups: selectedModGroups.map((gid, idx) => ({ group_id: gid, sort_order: idx }))
+        });
+      }
+
+      setShowModal(false);
+      load();
+    } catch (err) {
+      alert(err.message || 'Gagal menyimpan menu.');
     }
-    setShowModal(false); load();
   }
 
   async function handleDelete(id) {
@@ -87,7 +137,14 @@ export default function MenuManager() {
                   )}
                 </td>
                 <td className="text-muted">{p.sku || '-'}</td>
-                <td style={{ fontWeight: 600 }}>{p.name}</td>
+                <td>
+                  <div style={{ fontWeight: 600 }}>{p.name}</div>
+                  {p.modifier_group_names && (
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                      Opsi: {p.modifier_group_names}
+                    </div>
+                  )}
+                </td>
                 <td><span className="badge badge-gold">{p.category_name}</span></td>
                 <td className="text-gold font-mono">{formatRp(p.selling_price)}</td>
                 <td>
@@ -150,6 +207,38 @@ export default function MenuManager() {
                     <input type="file" accept="image/*" onChange={handleFileChange} />
                   </div>
                 </div>
+
+                {modifierGroups.length > 0 && (
+                  <div className="form-group" style={{ marginTop: 12 }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <SlidersHorizontal size={14} /> Keterangan / Opsi Menu (mis. Hot/Ice, Less Sugar, Level Pedas)
+                    </label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg-secondary)', padding: 12, borderRadius: 'var(--radius-sm)', maxHeight: 170, overflowY: 'auto' }}>
+                      {modifierGroups.map(g => {
+                        const checked = selectedModGroups.includes(g.id);
+                        return (
+                          <label key={g.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.85rem' }}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleModGroup(g.id)}
+                              style={{ marginTop: 3, accentColor: 'var(--accent-gold)' }}
+                            />
+                            <div>
+                              <span style={{ fontWeight: 600 }}>{g.name}</span>
+                              {g.options?.length > 0 && (
+                                <span className="text-muted" style={{ marginLeft: 6, fontSize: '0.75rem' }}>
+                                  ({g.options.map(o => o.name).join(', ')})
+                                </span>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <small className="text-muted">Opsi baru bisa dibuat/diubah di menu Master Data &rarr; Modifier.</small>
+                  </div>
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Batal</button>

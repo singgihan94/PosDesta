@@ -11,7 +11,13 @@ const upload = multer({ storage: productStorage });
 router.get('/', authenticate, async (req, res) => {
   try {
     const products = await db.prepare(`
-      SELECT p.*, c.name as category_name
+      SELECT p.*, c.name as category_name,
+        (
+          SELECT GROUP_CONCAT(mg.name, ', ')
+          FROM product_modifier_groups pmg
+          JOIN modifier_groups mg ON pmg.group_id = mg.id
+          WHERE pmg.product_id = p.id AND mg.is_active = 1
+        ) as modifier_group_names
       FROM products p
       LEFT JOIN product_categories c ON p.category_id = c.id
       ORDER BY p.name

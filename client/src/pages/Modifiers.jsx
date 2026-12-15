@@ -36,7 +36,12 @@ export default function Modifiers() {
   return (
     <div className="animate-in">
       <div className="page-header">
-        <h1 className="page-title">Modifier</h1>
+        <div>
+          <h1 className="page-title">Modifier</h1>
+          <p className="text-muted" style={{ fontSize: '0.85rem', marginTop: 4 }}>
+            Kelola opsi per menu (mis. Hot/Ice, Less Sugar, Level Pedas), lalu pasang ke tiap menu di halaman <b>Menu</b>.
+          </p>
+        </div>
         <button className="btn btn-primary" onClick={() => { setForm({ name: '', type: '', is_required: false, is_multiple: false }); setEditing(null); setShowModal(true); }}><Plus size={16} /> Tambah Group</button>
       </div>
 
@@ -58,7 +63,7 @@ export default function Modifiers() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {g.options?.map(opt => (
               <div key={opt.id} className="badge badge-gold" style={{ padding: '6px 12px', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }}>
-                {opt.name} {opt.price_adjustment > 0 && <span>+{formatRp(opt.price_adjustment)}</span>}
+                {opt.name} {opt.price_adjustment > 0 ? <span>+{formatRp(opt.price_adjustment)}</span> : opt.price_adjustment < 0 ? <span>{formatRp(opt.price_adjustment)}</span> : null}
                 <button onClick={() => { setOptForm({ name: opt.name, price_adjustment: opt.price_adjustment }); setEditingOpt(opt); setShowOptModal(g.id); }} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}><Edit2 size={12} /></button>
                 <button onClick={() => deleteOption(opt.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: 0 }}><Trash2 size={12} /></button>
               </div>

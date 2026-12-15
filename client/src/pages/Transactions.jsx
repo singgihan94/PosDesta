@@ -129,6 +129,9 @@ export default function Transactions() {
              cmds.push(encoder.encode(`  + ${m.option_name_snapshot}\n`));
            }
         }
+        if (item.notes) {
+          cmds.push(encoder.encode(`  * ${item.notes}\n`));
+        }
       }
       cmds.push(encoder.encode('--------------------------------\n'));
       
@@ -278,6 +281,7 @@ export default function Transactions() {
                       <td>
                         <div style={{ fontWeight: 600 }}>{i.product_name}</div>
                         {i.modifiers?.map(m => <div key={m.id} style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>+ {m.option_name_snapshot} {m.price_adjustment > 0 ? `(+${formatRp(m.price_adjustment)})` : ''}</div>)}
+                        {i.notes && <div style={{ fontSize: '0.75rem', color: 'var(--accent-gold)', fontStyle: 'italic' }}>* {i.notes}</div>}
                       </td>
                       <td className="font-mono">{i.qty}</td>
                       <td className="font-mono">{formatRp(i.unit_price)}</td>

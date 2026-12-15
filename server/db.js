@@ -320,6 +320,70 @@ async function initDb() {
     );
   }
 
+  const modGroupCheck = await queryOne('SELECT id FROM modifier_groups LIMIT 1');
+  if (!modGroupCheck) {
+    const starterGroups = [
+      {
+        name: 'Suhu (Minuman)',
+        type: 'temperature',
+        is_required: 0,
+        is_multiple: 0,
+        options: [
+          { name: 'Hot', price_adjustment: 0 },
+          { name: 'Ice', price_adjustment: 0 }
+        ]
+      },
+      {
+        name: 'Level Gula',
+        type: 'sugar',
+        is_required: 0,
+        is_multiple: 0,
+        options: [
+          { name: 'Normal Sugar', price_adjustment: 0 },
+          { name: 'Less Sugar', price_adjustment: 0 },
+          { name: 'No Sugar', price_adjustment: 0 }
+        ]
+      },
+      {
+        name: 'Level Es',
+        type: 'ice',
+        is_required: 0,
+        is_multiple: 0,
+        options: [
+          { name: 'Normal Ice', price_adjustment: 0 },
+          { name: 'Less Ice', price_adjustment: 0 }
+        ]
+      },
+      {
+        name: 'Level Pedas',
+        type: 'spicy',
+        is_required: 0,
+        is_multiple: 0,
+        options: [
+          { name: 'Tidak Pedas', price_adjustment: 0 },
+          { name: 'Sedang', price_adjustment: 0 },
+          { name: 'Pedas', price_adjustment: 0 },
+          { name: 'Extra Pedas', price_adjustment: 0 }
+        ]
+      }
+    ];
+
+    for (const grp of starterGroups) {
+      const res = await runSql(
+        'INSERT INTO modifier_groups (name, type, is_required, is_multiple) VALUES (?, ?, ?, ?)',
+        [grp.name, grp.type, grp.is_required, grp.is_multiple]
+      );
+      if (res.lastInsertRowid) {
+        for (const opt of grp.options) {
+          await runSql(
+            'INSERT INTO modifier_options (group_id, name, price_adjustment) VALUES (?, ?, ?)',
+            [res.lastInsertRowid, opt.name, opt.price_adjustment]
+          );
+        }
+      }
+    }
+  }
+
   console.log('✅ Turso Database initialized with all 18 tables + seed data');
   return db;
 }
