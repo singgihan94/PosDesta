@@ -8,6 +8,7 @@ export default function MenuManager() {
   const [modifierGroups, setModifierGroups] = useState([]);
   const [selectedModGroups, setSelectedModGroups] = useState([]);
   const [showQuickMod, setShowQuickMod] = useState(false);
+  const [editingModGroup, setEditingModGroup] = useState(null);
   const [quickMod, setQuickMod] = useState({ name: '', optionsText: '', is_required: false, is_multiple: false });
   const [creatingMod, setCreatingMod] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -33,6 +34,9 @@ export default function MenuManager() {
   function openNew() {
     setForm({ name: '', category_id: categories[0]?.id || '', selling_price: '', sku: '', description: '' });
     setSelectedModGroups([]);
+    setShowQuickMod(false);
+    setEditingModGroup(null);
+    setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
     setEditing(null);
     setFile(null);
     setPreview(null);
@@ -45,6 +49,9 @@ export default function MenuManager() {
     setFile(null);
     setPreview(p.image_url ? resolveAssetUrl(p.image_url) : null);
     setSelectedModGroups([]);
+    setShowQuickMod(false);
+    setEditingModGroup(null);
+    setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
     setShowModal(true);
     try {
       const links = await api.get(`/api/modifiers/product/${p.id}`);
@@ -60,41 +67,110 @@ export default function MenuManager() {
     );
   }
 
+  function startEditModGroup(g) {
+    setEditingModGroup(g);
+    setQuickMod({
+      name: g.name,
+      optionsText: (g.options || []).map(o => o.price_adjustment ? `${o.name}:${o.price_adjustment}` : o.name).join(', '),
+      is_required: !!g.is_required,
+      is_multiple: !!g.is_multiple
+    });
+    setShowQuickMod(true);
+  }
+
+  async function handleDeleteModGroup(g) {
+    if (!window.confirm(`Hapus grup opsi "${g.name}" secara permanen?`)) return;
+    try {
+      await api.delete(`/api/modifiers/groups/${g.id}`);
+      setSelectedModGroups(prev => prev.filter(id => id !== g.id));
+      if (editingModGroup?.id === g.id) {
+        setEditingModGroup(null);
+        setShowQuickMod(false);
+      }
+      const freshGroups = await api.get('/api/modifiers/groups');
+      setModifierGroups(Array.isArray(freshGroups) ? freshGroups.filter(item => item.is_active) : []);
+      load();
+    } catch (err) {
+      alert(err.message || 'Gagal menghapus grup opsi.');
+    }
+  }
+
   async function handleCreateQuickMod() {
     const groupName = quickMod.name.trim();
     const rawOpts = quickMod.optionsText.split(',').map(s => s.trim()).filter(Boolean);
     if (!groupName) return alert('Nama grup opsi wajib diisi.');
     if (!rawOpts.length) return alert('Isi minimal 1 pilihan opsi (pisahkan dengan koma).');
 
+    const parsedOpts = rawOpts.map(raw => {
+      const parts = raw.split(':');
+      return {
+        name: parts[0].trim(),
+        price_adjustment: parts.length > 1 ? (parseFloat(parts[1]) || 0) : 0
+      };
+    }).filter(o => o.name);
+
     setCreatingMod(true);
     try {
-      const createdGroup = await api.post('/api/modifiers/groups', {
-        name: groupName,
-        type: 'custom',
-        is_required: quickMod.is_required,
-        is_multiple: quickMod.is_multiple
-      });
+      if (editingModGroup) {
+        await api.put(`/api/modifiers/groups/${editingModGroup.id}`, {
+          name: groupName,
+          type: editingModGroup.type || 'custom',
+          is_required: quickMod.is_required,
+          is_multiple: quickMod.is_multiple,
+          is_active: 1
+        });
 
-      for (const raw of rawOpts) {
-        const parts = raw.split(':');
-        const optName = parts[0].trim();
-        const priceAdj = parts.length > 1 ? (parseFloat(parts[1]) || 0) : 0;
-        if (optName) {
+        const existingOpts = editingModGroup.options || [];
+        const targetNames = new Set(parsedOpts.map(o => o.name.toLowerCase()));
+
+        // Delete removed options
+        for (const oldOpt of existingOpts) {
+          if (!targetNames.has(oldOpt.name.toLowerCase())) {
+            await api.delete(`/api/modifiers/options/${oldOpt.id}`);
+          }
+        }
+        // Update or add options
+        for (const opt of parsedOpts) {
+          const match = existingOpts.find(o => o.name.toLowerCase() === opt.name.toLowerCase());
+          if (match) {
+            await api.put(`/api/modifiers/options/${match.id}`, {
+              name: opt.name,
+              price_adjustment: opt.price_adjustment,
+              is_active: 1
+            });
+          } else {
+            await api.post('/api/modifiers/options', {
+              group_id: editingModGroup.id,
+              name: opt.name,
+              price_adjustment: opt.price_adjustment
+            });
+          }
+        }
+      } else {
+        const createdGroup = await api.post('/api/modifiers/groups', {
+          name: groupName,
+          type: 'custom',
+          is_required: quickMod.is_required,
+          is_multiple: quickMod.is_multiple
+        });
+
+        for (const opt of parsedOpts) {
           await api.post('/api/modifiers/options', {
             group_id: createdGroup.id,
-            name: optName,
-            price_adjustment: priceAdj
+            name: opt.name,
+            price_adjustment: opt.price_adjustment
           });
         }
+        setSelectedModGroups(prev => [...prev, createdGroup.id]);
       }
 
       const freshGroups = await api.get('/api/modifiers/groups');
       setModifierGroups(Array.isArray(freshGroups) ? freshGroups.filter(g => g.is_active) : []);
-      setSelectedModGroups(prev => [...prev, createdGroup.id]);
       setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+      setEditingModGroup(null);
       setShowQuickMod(false);
     } catch (err) {
-      alert(err.message || 'Gagal membuat grup opsi.');
+      alert(err.message || 'Gagal menyimpan grup opsi.');
     } finally {
       setCreatingMod(false);
     }
@@ -259,7 +335,17 @@ export default function MenuManager() {
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      onClick={() => setShowQuickMod(v => !v)}
+                      onClick={() => {
+                        if (showQuickMod) {
+                          setShowQuickMod(false);
+                          setEditingModGroup(null);
+                          setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+                        } else {
+                          setEditingModGroup(null);
+                          setQuickMod({ name: '', optionsText: '', is_required: false, is_multiple: false });
+                          setShowQuickMod(true);
+                        }
+                      }}
                     >
                       <Plus size={12} /> {showQuickMod ? 'Tutup' : 'Buat Opsi Custom'}
                     </button>
@@ -296,7 +382,7 @@ export default function MenuManager() {
                           </label>
                         </div>
                         <button type="button" className="btn btn-primary btn-sm" onClick={handleCreateQuickMod} disabled={creatingMod}>
-                          {creatingMod ? 'Menyimpan...' : 'Simpan Grup Opsi'}
+                          {creatingMod ? 'Menyimpan...' : (editingModGroup ? 'Simpan Perubahan' : 'Simpan Grup Opsi')}
                         </button>
                       </div>
                     </div>
@@ -307,22 +393,44 @@ export default function MenuManager() {
                       {modifierGroups.map(g => {
                         const checked = selectedModGroups.includes(g.id);
                         return (
-                          <label key={g.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.85rem' }}>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleModGroup(g.id)}
-                              style={{ marginTop: 3, accentColor: 'var(--accent-gold)' }}
-                            />
-                            <div>
-                              <span style={{ fontWeight: 600 }}>{g.name}</span>
-                              {g.options?.length > 0 && (
-                                <span className="text-muted" style={{ marginLeft: 6, fontSize: '0.75rem' }}>
-                                  ({g.options.map(o => o.name).join(', ')})
-                                </span>
-                              )}
+                          <div key={g.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.85rem', flex: 1 }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleModGroup(g.id)}
+                                style={{ marginTop: 3, accentColor: 'var(--accent-gold)' }}
+                              />
+                              <div>
+                                <span style={{ fontWeight: 600 }}>{g.name}</span>
+                                {g.options?.length > 0 && (
+                                  <span className="text-muted" style={{ marginLeft: 6, fontSize: '0.75rem' }}>
+                                    ({g.options.map(o => o.price_adjustment ? `${o.name}: ${o.price_adjustment > 0 ? '+' : ''}${formatRp(o.price_adjustment)}` : o.name).join(', ')})
+                                  </span>
+                                )}
+                              </div>
+                            </label>
+                            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-icon"
+                                title="Edit grup opsi"
+                                onClick={() => startEditModGroup(g)}
+                                style={{ padding: 4 }}
+                              >
+                                <Edit2 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-icon"
+                                title="Hapus grup opsi"
+                                onClick={() => handleDeleteModGroup(g)}
+                                style={{ padding: 4, color: 'var(--danger)' }}
+                              >
+                                <Trash2 size={13} />
+                              </button>
                             </div>
-                          </label>
+                          </div>
                         );
                       })}
                     </div>

@@ -244,6 +244,7 @@ async function initDb() {
           { name: 'theme_mode', def: "TEXT DEFAULT 'dark'" },
           { name: 'brand_color', def: "TEXT DEFAULT '#14b8a6'" },
           { name: 'bg_image_url', def: "TEXT DEFAULT ''" },
+          { name: 'starter_modifiers_seeded', def: "INTEGER DEFAULT 0" },
         ]
       },
       {
@@ -320,8 +321,9 @@ async function initDb() {
     );
   }
 
+  const settingsFull = await queryOne('SELECT id, starter_modifiers_seeded FROM store_settings WHERE id = 1');
   const modGroupCheck = await queryOne('SELECT id FROM modifier_groups LIMIT 1');
-  if (!modGroupCheck) {
+  if (!modGroupCheck && !(settingsFull?.starter_modifiers_seeded)) {
     const starterGroups = [
       {
         name: 'Suhu (Minuman)',
@@ -382,6 +384,9 @@ async function initDb() {
         }
       }
     }
+    await runSql('UPDATE store_settings SET starter_modifiers_seeded = 1 WHERE id = 1');
+  } else if (modGroupCheck && !(settingsFull?.starter_modifiers_seeded)) {
+    await runSql('UPDATE store_settings SET starter_modifiers_seeded = 1 WHERE id = 1');
   }
 
   console.log('✅ Turso Database initialized with all 18 tables + seed data');

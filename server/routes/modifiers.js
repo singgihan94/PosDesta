@@ -9,9 +9,9 @@ const router = express.Router();
 // GET /api/modifiers/groups
 router.get('/groups', authenticate, async (req, res) => {
   try {
-    const groups = await db.prepare('SELECT * FROM modifier_groups ORDER BY name').all();
-    const optionStmt = db.prepare('SELECT * FROM modifier_options WHERE group_id = ? ORDER BY name');
-    const result = await Promise.all(groups.map(async g => ({ ...g, options: await await optionStmt.all(g.id) })));
+    const groups = await db.prepare('SELECT * FROM modifier_groups WHERE is_active = 1 ORDER BY name').all();
+    const optionStmt = db.prepare('SELECT * FROM modifier_options WHERE group_id = ? AND is_active = 1 ORDER BY name');
+    const result = await Promise.all(groups.map(async g => ({ ...g, options: await optionStmt.all(g.id) })));
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -48,7 +48,25 @@ router.put('/groups/:id', authenticate, requirePermission('manage_menu'), async 
 // DELETE /api/modifiers/groups/:id
 router.delete('/groups/:id', authenticate, requirePermission('manage_menu'), async (req, res) => {
   try {
-    await db.prepare('DELETE FROM modifier_groups WHERE id = ?').run(req.params.id);
+    const groupId = req.params.id;
+    const usedInSales = await db.prepare(`
+      SELECT sim.id
+      FROM sale_item_modifiers sim
+      JOIN modifier_options mo ON sim.option_id = mo.id
+      WHERE mo.group_id = ?
+      LIMIT 1
+    `).get(groupId);
+
+    if (usedInSales) {
+      await db.transaction(async () => {
+        await db.prepare('UPDATE modifier_groups SET is_active = 0 WHERE id = ?').run(groupId);
+        await db.prepare('UPDATE modifier_options SET is_active = 0 WHERE group_id = ?').run(groupId);
+        await db.prepare('DELETE FROM product_modifier_groups WHERE group_id = ?').run(groupId);
+      })();
+      return res.json({ message: 'Group dinonaktifkan (sudah pernah dipakai pada histori transaksi).' });
+    }
+
+    await db.prepare('DELETE FROM modifier_groups WHERE id = ?').run(groupId);
     res.json({ message: 'Group berhasil dihapus.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -86,7 +104,13 @@ router.put('/options/:id', authenticate, requirePermission('manage_menu'), async
 // DELETE /api/modifiers/options/:id
 router.delete('/options/:id', authenticate, requirePermission('manage_menu'), async (req, res) => {
   try {
-    await db.prepare('DELETE FROM modifier_options WHERE id = ?').run(req.params.id);
+    const optId = req.params.id;
+    const usedInSales = await db.prepare('SELECT id FROM sale_item_modifiers WHERE option_id = ? LIMIT 1').get(optId);
+    if (usedInSales) {
+      await db.prepare('UPDATE modifier_options SET is_active = 0 WHERE id = ?').run(optId);
+      return res.json({ message: 'Option dinonaktifkan (sudah pernah dipakai pada histori transaksi).' });
+    }
+    await db.prepare('DELETE FROM modifier_options WHERE id = ?').run(optId);
     res.json({ message: 'Option berhasil dihapus.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
