@@ -212,7 +212,7 @@ export default function POS() {
         ]);
 
         for (const item of receipt.items) {
-          const name = products.find(p => p.id === item.product_id)?.name || `Menu #${item.product_id}`;
+          const name = item.product_name || products.find(p => p.id === item.product_id)?.name || `Menu #${item.product_id}`;
           const qty = `${item.qty}x`;
           const price = fRp(item.line_total);
           
@@ -225,8 +225,9 @@ export default function POS() {
           cmds.push(encoder.encode(`${line1}${spaces}${price}\n`));
           
           if (item.modifiers && item.modifiers.length > 0) {
-             for(const m of item.modifiers) {
-               cmds.push(encoder.encode(`  + ${m.option_name_snapshot}\n`));
+             for (const m of item.modifiers) {
+               const adj = m.price_adjustment > 0 ? ` (+${fRp(m.price_adjustment)})` : m.price_adjustment < 0 ? ` (${fRp(m.price_adjustment)})` : '';
+               cmds.push(encoder.encode(`  + ${m.option_name_snapshot}${adj}\n`));
              }
           }
           if (item.notes) {
@@ -246,7 +247,6 @@ export default function POS() {
           cmds.push(encoder.encode(`${dTxt.padEnd(32 - dVal.length)}${dVal}\n`));
         }
         
-        new Uint8Array([ESC, 0x45, 0x01]),    // Bold
         cmds.push(new Uint8Array([ESC, 0x45, 0x01]));
         const tTxt = `TOTAL`;
         const tVal = fRp(receipt.total);
@@ -506,14 +506,16 @@ export default function POS() {
                 {showReceipt.items?.map((item, i) => (
                   <div key={i}>
                     <div className="receipt-row">
-                      <span>{item.qty}x {products.find(p => p.id === item.product_id)?.name || `Menu #${item.product_id}`}</span>
+                      <span>{item.qty}x {item.product_name || products.find(p => p.id === item.product_id)?.name || `Menu #${item.product_id}`}</span>
                       <span>{formatRp(item.line_total)}</span>
                     </div>
                     {item.modifiers?.map((m, j) => (
-                      <div key={j} style={{ fontSize: '0.75rem', color: '#888', paddingLeft: 16 }}>+ {m.option_name_snapshot}</div>
+                      <div key={j} style={{ fontSize: '0.75rem', color: '#555', paddingLeft: 16 }}>
+                        + {m.option_name_snapshot} {m.price_adjustment > 0 ? `(+${formatRp(m.price_adjustment)})` : m.price_adjustment < 0 ? `(${formatRp(m.price_adjustment)})` : ''}
+                      </div>
                     ))}
                     {item.notes && (
-                      <div style={{ fontSize: '0.75rem', color: '#888', fontStyle: 'italic', paddingLeft: 16 }}>* {item.notes}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#666', fontStyle: 'italic', paddingLeft: 16 }}>* {item.notes}</div>
                     )}
                   </div>
                 ))}
@@ -568,11 +570,13 @@ export default function POS() {
             {showReceipt.items?.map((item, i) => (
               <div key={i} style={{ marginBottom: 4 }}>
                 <div className="row">
-                  <span style={{ flex: 1 }}>{item.qty}x {products.find(p => p.id === item.product_id)?.name || `Menu #${item.product_id}`}</span>
+                  <span style={{ flex: 1 }}>{item.qty}x {item.product_name || products.find(p => p.id === item.product_id)?.name || `Menu #${item.product_id}`}</span>
                   <span style={{ width: '15mm', textAlign: 'right' }}>{formatRp(item.line_total)}</span>
                 </div>
                 {item.modifiers?.map((m, j) => (
-                  <div key={j} style={{ fontSize: '8pt', paddingLeft: 8 }}>+ {m.option_name_snapshot}</div>
+                  <div key={j} style={{ fontSize: '8pt', paddingLeft: 8 }}>
+                    + {m.option_name_snapshot} {m.price_adjustment > 0 ? `(+${formatRp(m.price_adjustment)})` : m.price_adjustment < 0 ? `(${formatRp(m.price_adjustment)})` : ''}
+                  </div>
                 ))}
                 {item.notes && (
                   <div style={{ fontSize: '8pt', fontStyle: 'italic', paddingLeft: 8 }}>* {item.notes}</div>

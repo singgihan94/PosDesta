@@ -206,6 +206,7 @@ router.get('/product/:productId', authenticate, async (req, res) => {
 // PUT /api/modifiers/product/:productId
 router.put('/product/:productId', authenticate, requirePermission('manage_menu'), async (req, res) => {
   try {
+    const productId = Number(req.params.productId);
     const { groups } = req.body; // [{ group_id, sort_order }]
     const deleteStmt = db.prepare('DELETE FROM product_modifier_groups WHERE product_id = ?');
     const insertStmt = db.prepare(
@@ -213,11 +214,14 @@ router.put('/product/:productId', authenticate, requirePermission('manage_menu')
     );
 
     await db.transaction(async () => {
-      await deleteStmt.run(req.params.productId);
+      await deleteStmt.run(productId);
       if (groups && groups.length) {
         for (let i = 0; i < groups.length; i++) {
           const g = groups[i];
-          await insertStmt.run(req.params.productId, g.group_id, g.sort_order ?? i);
+          const grp = await db.prepare('SELECT id, product_id FROM modifier_groups WHERE id = ? AND is_active = 1').get(g.group_id);
+          if (grp && (!grp.product_id || grp.product_id === productId)) {
+            await insertStmt.run(productId, g.group_id, g.sort_order ?? i);
+          }
         }
       }
     })();

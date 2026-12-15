@@ -149,6 +149,7 @@ router.post('/sale', authenticate, async (req, res) => {
 
         processedItems.push({
           product_id: item.product_id,
+          product_name: product.name,
           qty,
           unit_price: unitPrice,
           unit_hpp_snapshot: unitHpp,

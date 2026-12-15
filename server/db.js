@@ -395,6 +395,23 @@ async function initDb() {
     await runSql('UPDATE store_settings SET starter_modifiers_seeded = 1 WHERE id = 1');
   }
 
+  // Migrate any legacy custom modifier_groups (product_id IS NULL) that are linked to only 1 product
+  try {
+    await db.execute(`
+      UPDATE modifier_groups
+      SET product_id = (
+        SELECT pmg.product_id
+        FROM product_modifier_groups pmg
+        WHERE pmg.group_id = modifier_groups.id
+        LIMIT 1
+      )
+      WHERE product_id IS NULL
+        AND (SELECT COUNT(*) FROM product_modifier_groups pmg WHERE pmg.group_id = modifier_groups.id) = 1
+    `);
+  } catch (err) {
+    console.warn('⚠️ Notice: Could not migrate per-product modifiers:', err.message);
+  }
+
   console.log('✅ Turso Database initialized with all 18 tables + seed data');
   return db;
 }

@@ -125,8 +125,9 @@ export default function Transactions() {
         cmds.push(encoder.encode(`${line1}${spaces}${price}\n`));
         
         if (item.modifiers && item.modifiers.length > 0) {
-           for(const m of item.modifiers) {
-             cmds.push(encoder.encode(`  + ${m.option_name_snapshot}\n`));
+           for (const m of item.modifiers) {
+             const adj = m.price_adjustment > 0 ? ` (+${fRp(m.price_adjustment)})` : m.price_adjustment < 0 ? ` (${fRp(m.price_adjustment)})` : '';
+             cmds.push(encoder.encode(`  + ${m.option_name_snapshot}${adj}\n`));
            }
         }
         if (item.notes) {

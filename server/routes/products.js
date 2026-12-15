@@ -39,12 +39,12 @@ router.get('/active', authenticate, async (req, res) => {
       ORDER BY c.name, p.name
     `).all();
 
-    // Attach modifier groups to each product
+    // Attach modifier groups to each product (strictly isolated per product)
     const modGroupStmt = db.prepare(`
       SELECT mg.*, pmg.sort_order
       FROM modifier_groups mg
       JOIN product_modifier_groups pmg ON pmg.group_id = mg.id
-      WHERE pmg.product_id = ? AND mg.is_active = 1
+      WHERE pmg.product_id = ? AND mg.is_active = 1 AND (mg.product_id IS NULL OR mg.product_id = pmg.product_id)
       ORDER BY pmg.sort_order
     `);
     const modOptionStmt = db.prepare(`
