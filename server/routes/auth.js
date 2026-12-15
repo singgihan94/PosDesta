@@ -16,12 +16,16 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Email dan password wajib diisi.' });
     }
 
+    const cleanEmail = String(email).trim();
     console.log('[AUTH] Querying database for user...');
-    const user = await db.prepare('SELECT * FROM users WHERE email = ? AND is_active = 1').get(email);
+    const user = await db.prepare('SELECT * FROM users WHERE LOWER(TRIM(email)) = LOWER(?)').get(cleanEmail);
     console.log('[AUTH] User found:', user ? 'Yes' : 'No');
 
     if (!user) {
       return res.status(401).json({ error: 'Email atau password salah.' });
+    }
+    if (!user.is_active) {
+      return res.status(401).json({ error: 'Akun ini sedang dinonaktifkan oleh Owner.' });
     }
 
     console.log('[AUTH] Verifying password...');

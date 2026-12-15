@@ -50,7 +50,7 @@ async function request(url, options = {}) {
 
   const res = await fetch(`${BASE}${url}`, config);
 
-  if (res.status === 401) {
+  if (res.status === 401 && !url.startsWith('/api/auth/login')) {
     clearAuthToken();
     // Token expired — redirect to login
     if (window.location.pathname !== '/login') {
