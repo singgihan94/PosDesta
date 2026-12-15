@@ -285,13 +285,13 @@ async function initDb() {
   }
 
   // ─── SEED DATA ──────────────────────────────────────────────
-  const adminCheck = await queryOne('SELECT id FROM users WHERE email = ?', ['admin@skyra.com']);
-  if (!adminCheck) {
+  const anyUser = await queryOne('SELECT id FROM users LIMIT 1');
+  if (!anyUser) {
     const hash = bcrypt.hashSync('admin123', 10);
-    await runSql('INSERT INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, ?, ?)', ['Owner', 'admin@skyra.com', hash, 'admin', '[]']);
+    await runSql('INSERT OR IGNORE INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, ?, ?)', ['Owner', 'admin@skyra.com', hash, 'admin', '[]']);
     const cashierHash = bcrypt.hashSync('kasir123', 10);
     const cashierPerms = JSON.stringify([]);
-    await runSql('INSERT INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, ?, ?)', ['Kasir 1', 'kasir@skyra.com', cashierHash, 'cashier', cashierPerms]);
+    await runSql('INSERT OR IGNORE INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, ?, ?)', ['Kasir 1', 'kasir@skyra.com', cashierHash, 'cashier', cashierPerms]);
   }
 
   const unitCheck = await queryOne('SELECT id FROM units LIMIT 1');

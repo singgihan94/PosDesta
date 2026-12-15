@@ -42,7 +42,12 @@ export default function UsersPage() {
   }
 
   async function toggleActive(u) {
-    await api.put(`/api/users/${u.id}`, { ...u, is_active: u.is_active ? 0 : 1 }); load();
+    try {
+      await api.put(`/api/users/${u.id}`, { ...u, is_active: u.is_active ? 0 : 1 });
+      load();
+    } catch (err) {
+      alert(err.message || 'Gagal mengubah status pengguna.');
+    }
   }
 
   async function handleDelete(u) {
