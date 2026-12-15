@@ -110,14 +110,14 @@ export default function UsersPage() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
             <div className="modal-header"><h3 className="modal-title">{editing ? 'Edit' : 'Tambah'} Pengguna</h3><button className="modal-close" onClick={() => setShowModal(false)}><X size={20} /></button></div>
-            <form onSubmit={handleSave}>
+            <form onSubmit={handleSave} autoComplete="off">
               <div className="modal-body overflow-auto" style={{ maxHeight: '70vh' }}>
                 <div className="form-row">
                   <div className="form-group"><label className="form-label">Nama *</label><input className="form-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Email *</label><input className="form-input" type="email" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
+                  <div className="form-group"><label className="form-label">Email *</label><input className="form-input" type="email" required autoComplete="off" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
                 </div>
                 <div className="form-row">
-                  <div className="form-group"><label className="form-label">{editing ? 'Password Baru (kosongkan jika tidak diubah)' : 'Password *'}</label><input className="form-input" type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required={!editing} /></div>
+                  <div className="form-group"><label className="form-label">{editing ? 'Password Baru (kosongkan jika tidak diubah)' : 'Password *'}</label><input className="form-input" type="password" autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required={!editing} /></div>
                   <div className="form-group"><label className="form-label">Role *</label>
                     <select className="form-select" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
                       <option value="admin">Owner / Admin</option><option value="cashier">Kasir</option>
