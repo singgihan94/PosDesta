@@ -17,6 +17,7 @@ import Suppliers from './pages/Suppliers';
 import Purchases from './pages/Purchases';
 import Transactions from './pages/Transactions';
 import TransactionsVoid from './pages/TransactionsVoid';
+import ShiftRecap from './pages/ShiftRecap';
 import Reports from './pages/Reports';
 import UsersPage from './pages/UsersPage';
 import Settings from './pages/Settings';
@@ -36,10 +37,17 @@ function AdminRoute({ children }) {
 }
 
 function PermissionRoute({ permission, children }) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isStock } = useAuth();
   if (isAdmin) return children;
+  if (isStock && (permission === 'manage_stock' || permission === 'manage_purchases')) return children;
   if (user?.permissions?.includes(permission)) return children;
   return <Navigate to="/" replace />;
+}
+
+function CashierOrAdminRoute({ children }) {
+  const { isStock } = useAuth();
+  if (isStock) return <Navigate to="/ingredients" replace />;
+  return children;
 }
 
 function AppRoutes() {
@@ -51,7 +59,7 @@ function AppRoutes() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
       <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/pos" element={<POS />} />
+        <Route path="/pos" element={<CashierOrAdminRoute><POS /></CashierOrAdminRoute>} />
         <Route path="/menu" element={<PermissionRoute permission="manage_menu"><MenuManager /></PermissionRoute>} />
         <Route path="/ingredients" element={<PermissionRoute permission="manage_stock"><Ingredients /></PermissionRoute>} />
         <Route path="/recipes" element={<PermissionRoute permission="manage_recipes"><Recipes /></PermissionRoute>} />
@@ -60,7 +68,8 @@ function AppRoutes() {
         <Route path="/modifiers" element={<PermissionRoute permission="manage_menu"><Modifiers /></PermissionRoute>} />
         <Route path="/suppliers" element={<PermissionRoute permission="manage_stock"><Suppliers /></PermissionRoute>} />
         <Route path="/purchases" element={<PermissionRoute permission="manage_purchases"><Purchases /></PermissionRoute>} />
-        <Route path="/transactions" element={<Transactions />} />
+        <Route path="/transactions" element={<CashierOrAdminRoute><Transactions /></CashierOrAdminRoute>} />
+        <Route path="/shift-recap" element={<CashierOrAdminRoute><ShiftRecap /></CashierOrAdminRoute>} />
         <Route path="/transactions-void" element={<PermissionRoute permission="manage_users"><TransactionsVoid /></PermissionRoute>} />
         <Route path="/reports" element={<PermissionRoute permission="view_reports"><Reports /></PermissionRoute>} />
         <Route path="/cashier-performance" element={<PermissionRoute permission="manage_users"><CashierPerformance /></PermissionRoute>} />

@@ -32,6 +32,11 @@ function requireRole(...roles) {
   };
 }
 
+// Default permissions automatically granted to specific roles
+const ROLE_DEFAULT_PERMISSIONS = {
+  stock: ['manage_stock', 'manage_purchases']
+};
+
 // Permission guard middleware
 function requirePermission(permission) {
   return async (req, res, next) => {
@@ -39,6 +44,11 @@ function requirePermission(permission) {
     
     // Admin automatically has all permissions
     if (req.user.role === 'admin') return next();
+
+    // Role-inherent permissions (e.g. stock role manages stock & purchases)
+    if (ROLE_DEFAULT_PERMISSIONS[req.user.role]?.includes(permission)) {
+      return next();
+    }
 
     try {
       const db = require('../db').getDb();
@@ -51,9 +61,9 @@ function requirePermission(permission) {
         return next();
       }
       
-      return res.status(403).json({ error: 'Kasir tidak memiliki izin untuk fitur ini.' });
+      return res.status(403).json({ error: 'Anda tidak memiliki izin untuk fitur ini.' });
     } catch (err) {
-      return res.status(500).json({ error: 'Gagal memverifikasi izin kasir.' });
+      return res.status(500).json({ error: 'Gagal memverifikasi izin pengguna.' });
     }
   };
 }

@@ -85,10 +85,17 @@ export default function UsersPage() {
                 <td style={{ fontWeight: 600 }}>{u.name}</td>
                 <td>{u.email}</td>
                 <td>
-                  <span className={`badge ${u.role === 'admin' ? 'badge-gold' : 'badge-info'}`}>{u.role === 'admin' ? 'Owner' : 'Kasir'}</span>
-                  {u.role === 'cashier' && u.permissions?.length > 0 && (
+                  <span className={`badge ${u.role === 'admin' ? 'badge-gold' : u.role === 'stock' ? 'badge-success' : 'badge-info'}`}>
+                    {u.role === 'admin' ? 'Owner' : u.role === 'stock' ? 'Petugas Stok' : 'Kasir'}
+                  </span>
+                  {u.role === 'stock' && (
                     <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                       {u.permissions.length} akses khusus
+                      Stok, Supplier &amp; Pembelian
+                    </div>
+                  )}
+                  {u.role !== 'admin' && u.permissions?.length > 0 && (
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                       {u.permissions.length} akses tambahan
                     </div>
                   )}
                 </td>
@@ -120,18 +127,28 @@ export default function UsersPage() {
                   <div className="form-group"><label className="form-label">{editing ? 'Password Baru (kosongkan jika tidak diubah)' : 'Password *'}</label><input className="form-input" type="password" autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required={!editing} /></div>
                   <div className="form-group"><label className="form-label">Role *</label>
                     <select className="form-select" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
-                      <option value="admin">Owner / Admin</option><option value="cashier">Kasir</option>
+                      <option value="admin">Owner / Admin</option>
+                      <option value="cashier">Kasir</option>
+                      <option value="stock">Petugas Stok</option>
                     </select>
                   </div>
                 </div>
 
-                {form.role === 'cashier' && (
+                {form.role === 'stock' && (
+                  <div style={{ marginTop: 12, padding: 12, background: 'var(--success-bg)', border: '1px solid rgba(74, 222, 128, 0.25)', borderRadius: 10, fontSize: '0.82rem' }}>
+                    <b>Petugas Stok</b> otomatis memiliki akses untuk mengisi &amp; menyesuaikan stok bahan baku, mengelola supplier, serta mencatat pembelian bahan masuk (tanpa akses kasir POS &amp; laporan omzet).
+                  </div>
+                )}
+
+                {form.role !== 'admin' && (
                   <div style={{ marginTop: 24 }}>
                     <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                      <ShieldCheck size={18} style={{ color: 'var(--accent-gold)' }} /> Hak Akses Kasir
+                      <ShieldCheck size={18} style={{ color: 'var(--accent-gold)' }} /> {form.role === 'stock' ? 'Hak Akses Tambahan (Opsional)' : 'Hak Akses Kasir'}
                     </label>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, background: 'var(--bg-secondary)', padding: 16, borderRadius: 12 }}>
-                      {availablePermissions.map(perm => (
+                      {availablePermissions
+                        .filter(perm => !(form.role === 'stock' && (perm.id === 'manage_stock' || perm.id === 'manage_purchases')))
+                        .map(perm => (
                         <label key={perm.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.9rem' }}>
                           <input 
                             type="checkbox" 
@@ -144,7 +161,7 @@ export default function UsersPage() {
                       ))}
                     </div>
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 8 }}>
-                      💡 Centang fitur yang boleh diakses/dikelola oleh kasir ini.
+                      💡 Centang fitur tambahan yang boleh diakses oleh pengguna ini.
                     </p>
                   </div>
                 )}

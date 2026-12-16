@@ -30,6 +30,7 @@ const sections = [
   { section: 'Operasional', items: [
     { to: '/purchases', icon: Package, label: 'Pembelian', permission: 'manage_purchases' },
     { to: '/transactions', icon: ClipboardList, label: 'Transaksi' },
+    { to: '/shift-recap', icon: Printer, label: 'Rekap Shift' },
     { to: '/transactions-void', icon: ClipboardList, label: 'Transaksi Void', permission: 'manage_users' }, // Owner usually has manage_users
     { to: '/reports', icon: BarChart3, label: 'Laporan', permission: 'view_reports' },
     { to: '/cashier-performance', icon: BarChart3, label: 'Performa Kasir', permission: 'manage_users' },
@@ -41,7 +42,7 @@ const sections = [
 ];
 
 export default function Sidebar({ open, onClose }) {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, isStock } = useAuth();
   const { theme } = useTheme();
   const { currentShift } = useShift();
   const { btStatus, btDeviceName } = useBluetooth();
@@ -49,17 +50,27 @@ export default function Sidebar({ open, onClose }) {
   const [showBtModal, setShowBtModal] = useState(false);
   const location = useLocation();
 
+  const stockDefaultPerms = ['manage_stock', 'manage_purchases'];
+
   const filteredSections = sections.map(section => ({
     ...section,
     items: section.items.filter(item => {
       // Admin gets everything
       if (isAdmin) return true;
+      // Stock role gets Dashboard + stock/purchases + any explicit extra permissions
+      if (isStock) {
+        if (item.to === '/') return true;
+        if (item.permission && (stockDefaultPerms.includes(item.permission) || user?.permissions?.includes(item.permission))) {
+          return true;
+        }
+        return false;
+      }
       // Filter by permission if item has one
       if (item.permission) {
         return user?.permissions?.includes(item.permission);
       }
-      // Dashboard and POS are always available to cashiers
-      if (item.to === '/' || item.to === '/pos' || item.to === '/transactions') return true;
+      // Dashboard, POS, Transaksi, and Rekap Shift are available to cashiers
+      if (item.to === '/' || item.to === '/pos' || item.to === '/transactions' || item.to === '/shift-recap') return true;
       return false;
     })
   })).filter(section => section.items.length > 0);
@@ -109,30 +120,32 @@ export default function Sidebar({ open, onClose }) {
           ))}
         </nav>
 
-        <div className="sidebar-shift-status" style={{ padding: '12px 20px', borderTop: '1px solid var(--border-color)', marginBottom: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button
-            className="btn btn-secondary btn-sm"
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              borderColor: btStatus === 'connected' ? 'var(--success)' : undefined,
-              color: btStatus === 'connected' ? 'var(--success)' : undefined
-            }}
-            onClick={() => setShowBtModal(true)}
-          >
-            <Printer size={14} /> {btStatus === 'connected' ? `Printer: ${btDeviceName || 'Terhubung'}` : 'Printer Bluetooth'}
-          </button>
-          <button 
-            className={`btn btn-${currentShift ? 'danger' : 'success'} btn-sm`} 
-            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-            onClick={() => setShowShiftModal(currentShift ? 'close' : 'open')}
-          >
-            {currentShift ? <><Lock size={14}/> Tutup Kasir</> : <><Unlock size={14}/> Buka Kasir</>}
-          </button>
-        </div>
+        {!isStock && (
+          <div className="sidebar-shift-status" style={{ padding: '12px 20px', borderTop: '1px solid var(--border-color)', marginBottom: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button
+              className="btn btn-secondary btn-sm"
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                borderColor: btStatus === 'connected' ? 'var(--success)' : undefined,
+                color: btStatus === 'connected' ? 'var(--success)' : undefined
+              }}
+              onClick={() => setShowBtModal(true)}
+            >
+              <Printer size={14} /> {btStatus === 'connected' ? `Printer: ${btDeviceName || 'Terhubung'}` : 'Printer Bluetooth'}
+            </button>
+            <button 
+              className={`btn btn-${currentShift ? 'danger' : 'success'} btn-sm`} 
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+              onClick={() => setShowShiftModal(currentShift ? 'close' : 'open')}
+            >
+              {currentShift ? <><Lock size={14}/> Tutup Kasir</> : <><Unlock size={14}/> Buka Kasir</>}
+            </button>
+          </div>
+        )}
 
         <div className="sidebar-user">
           <div className="sidebar-user-avatar">
@@ -140,7 +153,9 @@ export default function Sidebar({ open, onClose }) {
           </div>
           <div className="sidebar-user-info">
             <div className="sidebar-user-name">{user?.name}</div>
-            <div className="sidebar-user-role">{user?.role === 'admin' ? 'Owner' : 'Kasir'}</div>
+            <div className="sidebar-user-role">
+              {user?.role === 'admin' ? 'Owner' : user?.role === 'stock' ? 'Petugas Stok' : 'Kasir'}
+            </div>
           </div>
           <button className="btn-ghost btn-icon" onClick={logout} title="Logout">
             <LogOut size={16} />

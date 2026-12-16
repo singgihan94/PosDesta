@@ -80,6 +80,39 @@ router.get('/', authenticate, async (req, res) => {
         monthly_revenue: monthlyRevenue,
         payment_breakdown: paymentBreakdown
       });
+    } else if (req.user.role === 'stock') {
+      // Stock staff dashboard
+      const totalIngredients = (await db.prepare('SELECT COUNT(*) as val FROM ingredients WHERE is_active = 1').get()).val;
+      const lowStock = await db.prepare(`
+        SELECT i.id, i.name, i.current_stock, i.min_stock, u.code as unit_code
+        FROM ingredients i
+        JOIN units u ON i.unit_id = u.id
+        WHERE i.current_stock <= i.min_stock AND i.is_active = 1
+        ORDER BY (i.current_stock / CASE WHEN i.min_stock = 0 THEN 1 ELSE i.min_stock END) ASC
+      `).all();
+
+      const recentMovements = await db.prepare(`
+        SELECT sm.*, i.name as ingredient_name, un.code as unit_code, u.name as user_name
+        FROM stock_movements sm
+        JOIN ingredients i ON sm.ingredient_id = i.id
+        LEFT JOIN units un ON i.unit_id = un.id
+        LEFT JOIN users u ON sm.created_by = u.id
+        ORDER BY sm.id DESC
+        LIMIT 10
+      `).all();
+
+      const todayPurchases = (await db.prepare(
+        "SELECT COUNT(*) as val FROM purchases WHERE purchase_date = ?"
+      ).get(today)).val;
+
+      res.json({
+        role: 'stock',
+        total_ingredients: totalIngredients,
+        low_stock_count: lowStock.length,
+        low_stock: lowStock,
+        today_purchases: todayPurchases,
+        recent_movements: recentMovements
+      });
     } else {
       // Cashier dashboard
       const todayTransactions = (await db.prepare("SELECT COUNT(*) as val FROM sales WHERE date(sold_at) = ? AND cashier_id = ? AND status = 'success'").get(today, req.user.id)).val;

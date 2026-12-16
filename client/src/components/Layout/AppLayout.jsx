@@ -15,6 +15,7 @@ const pageTitles = {
   '/suppliers': 'Supplier',
   '/purchases': 'Pembelian',
   '/transactions': 'Histori Transaksi',
+  '/shift-recap': 'Rekap Penjualan Shift',
   '/reports': 'Laporan',
   '/users': 'Manajemen Pengguna',
   '/settings': 'Pengaturan Toko',

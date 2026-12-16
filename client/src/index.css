@@ -1258,11 +1258,13 @@ a:hover { color: var(--accent-gold-hover); }
     visibility: hidden;
   }
 
-  #print-section, #print-section * {
+  #print-section, #print-section *,
+  #shift-print-section, #shift-print-section * {
     visibility: visible;
   }
 
-  #print-section {
+  #print-section,
+  #shift-print-section {
     position: absolute;
     left: 0;
     top: 0;

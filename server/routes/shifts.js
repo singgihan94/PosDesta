@@ -40,6 +40,87 @@ router.post('/start', authenticate, async (req, res) => {
   }
 });
 
+// Helper: build detailed sales & cash recap for a shift
+async function buildShiftRecap(shiftId) {
+  const shift = await db.prepare(`
+    SELECT s.*, u.name as cashier_name
+    FROM cashier_shifts s
+    JOIN users u ON s.cashier_id = u.id
+    WHERE s.id = ?
+  `).get(shiftId);
+  if (!shift) return null;
+
+  const totals = await db.prepare(`
+    SELECT
+      COUNT(id) as total_transactions,
+      COALESCE(SUM(subtotal), 0) as gross_sales,
+      COALESCE(SUM(discount_amount), 0) as total_discount,
+      COALESCE(SUM(total), 0) as total_sales
+    FROM sales
+    WHERE shift_id = ? AND status = 'success'
+  `).get(shiftId);
+
+  const voidSummary = await db.prepare(`
+    SELECT COUNT(id) as void_count, COALESCE(SUM(total), 0) as void_total
+    FROM sales
+    WHERE shift_id = ? AND status = 'void'
+  `).get(shiftId);
+
+  const paymentBreakdown = await db.prepare(`
+    SELECT
+      pm.name as method,
+      COUNT(s.id) as tx_count,
+      COALESCE(SUM(s.total), 0) as total,
+      COALESCE(SUM(s.cash_received - s.change_amount), 0) as collected_total
+    FROM sales s
+    JOIN payment_methods pm ON s.payment_method_id = pm.id
+    WHERE s.shift_id = ? AND s.status = 'success'
+    GROUP BY pm.id
+    ORDER BY total DESC
+  `).all(shiftId);
+
+  const itemsSold = await db.prepare(`
+    SELECT
+      p.name as product_name,
+      SUM(si.qty) as qty_sold,
+      COALESCE(SUM(si.line_total), 0) as total_amount
+    FROM sale_items si
+    JOIN sales s ON si.sale_id = s.id
+    JOIN products p ON si.product_id = p.id
+    WHERE s.shift_id = ? AND s.status = 'success'
+    GROUP BY p.id
+    ORDER BY qty_sold DESC, p.name ASC
+  `).all(shiftId);
+
+  const cashRow = paymentBreakdown.find(p => String(p.method || '').trim().toLowerCase() === 'cash');
+  const cashSales = cashRow ? cashRow.collected_total : 0;
+  const expectedEndingCash = shift.expected_ending_cash ?? (shift.starting_cash + cashSales);
+  const endingCash = shift.ending_cash;
+  const selisih = endingCash !== null && endingCash !== undefined ? endingCash - expectedEndingCash : null;
+
+  return {
+    shift,
+    cashier_name: shift.cashier_name,
+    start_time: shift.start_time,
+    end_time: shift.end_time,
+    status: shift.status,
+    starting_cash: shift.starting_cash,
+    cash_sales: cashSales,
+    expected_ending_cash: expectedEndingCash,
+    ending_cash: endingCash,
+    selisih,
+    notes: shift.notes,
+    total_transactions: totals.total_transactions || 0,
+    gross_sales: totals.gross_sales || 0,
+    total_discount: totals.total_discount || 0,
+    total_sales: totals.total_sales || 0,
+    void_count: voidSummary.void_count || 0,
+    void_total: voidSummary.void_total || 0,
+    payment_breakdown: paymentBreakdown,
+    items_sold: itemsSold
+  };
+}
+
 // POST /api/shifts/end - End current shift
 router.post('/end', authenticate, async (req, res) => {
   try {
@@ -87,17 +168,58 @@ router.post('/end', authenticate, async (req, res) => {
       WHERE id = ?
     `).run(ending_cash, expected_ending_cash, totalSales, totalTx, notes || null, shift.id);
 
-    const updatedShift = await db.prepare('SELECT * FROM cashier_shifts WHERE id = ?').get(shift.id);
+    const recap = await buildShiftRecap(shift.id);
 
     res.json({
       message: 'Shift berhasil ditutup',
-      shift: updatedShift,
+      shift: recap.shift,
       summary: {
         expected_ending_cash,
         ending_cash,
         selisih: ending_cash - expected_ending_cash
-      }
+      },
+      recap
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/shifts/my-history - Current user's closed/open shift history (for post-close recap)
+router.get('/my-history', authenticate, async (req, res) => {
+  try {
+    const shifts = await db.prepare(`
+      SELECT s.*, u.name as cashier_name
+      FROM cashier_shifts s
+      JOIN users u ON s.cashier_id = u.id
+      WHERE s.cashier_id = ?
+      ORDER BY s.id DESC
+      LIMIT 50
+    `).all(req.user.id);
+    res.json(shifts);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/shifts/:id/summary - Detailed sales & cash recap for a shift (owner or shift cashier)
+router.get('/:id/summary', authenticate, async (req, res) => {
+  try {
+    const shiftId = Number(req.params.id);
+    if (isNaN(shiftId)) return res.status(400).json({ error: 'ID shift tidak valid.' });
+
+    const recap = await buildShiftRecap(shiftId);
+    if (!recap) return res.status(404).json({ error: 'Shift tidak ditemukan.' });
+
+    if (recap.shift.cashier_id !== req.user.id && req.user.role !== 'admin') {
+      const user = await db.prepare('SELECT permissions FROM users WHERE id = ?').get(req.user.id);
+      const perms = JSON.parse(user?.permissions || '[]');
+      if (!perms.includes('manage_users')) {
+        return res.status(403).json({ error: 'Anda tidak memiliki akses ke rekap shift ini.' });
+      }
+    }
+
+    res.json(recap);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

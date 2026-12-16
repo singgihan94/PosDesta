@@ -5,7 +5,7 @@ import BluetoothPrinterModal from '../BluetoothPrinterModal';
 import { Menu, LogOut, Bluetooth } from 'lucide-react';
 
 export default function TopBar({ title, onMenuToggle }) {
-  const { logout } = useAuth();
+  const { logout, isStock } = useAuth();
   const { btStatus, btDeviceName } = useBluetooth();
   const [clock, setClock] = useState('');
   const [showBtModal, setShowBtModal] = useState(false);
@@ -30,19 +30,21 @@ export default function TopBar({ title, onMenuToggle }) {
           <h2 className="topbar-title">{title}</h2>
         </div>
         <div className="topbar-right">
-          <button
-            className="topbar-btn"
-            onClick={() => setShowBtModal(true)}
-            title={btStatus === 'connected' ? `Terhubung ke ${btDeviceName}` : 'Pilih & Hubungkan Printer Bluetooth'}
-            style={btStatus === 'connected' ? { borderColor: 'var(--success)', color: 'var(--success)' } : undefined}
-          >
-            <Bluetooth size={14} />
-            {btStatus === 'connected'
-              ? (btDeviceName ? `BT: ${btDeviceName}` : 'BT Terhubung')
-              : btStatus === 'connecting'
-              ? 'Menghubungkan...'
-              : 'Printer BT'}
-          </button>
+          {!isStock && (
+            <button
+              className="topbar-btn"
+              onClick={() => setShowBtModal(true)}
+              title={btStatus === 'connected' ? `Terhubung ke ${btDeviceName}` : 'Pilih & Hubungkan Printer Bluetooth'}
+              style={btStatus === 'connected' ? { borderColor: 'var(--success)', color: 'var(--success)' } : undefined}
+            >
+              <Bluetooth size={14} />
+              {btStatus === 'connected'
+                ? (btDeviceName ? `BT: ${btDeviceName}` : 'BT Terhubung')
+                : btStatus === 'connecting'
+                ? 'Menghubungkan...'
+                : 'Printer BT'}
+            </button>
+          )}
           <span className="topbar-clock">{clock}</span>
           <button className="topbar-btn" onClick={logout}>
             <LogOut size={14} />

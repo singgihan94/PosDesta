@@ -3,14 +3,16 @@ import { api, formatRp, formatDateTime } from '../api';
 import { 
   Calendar, User, Clock, Wallet, TrendingUp, AlertCircle, 
   ChevronRight, ArrowRight, Eye, X, ClipboardList, Info,
-  ExternalLink, Trash2, Lock
+  ExternalLink, Trash2, Lock, Printer
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import ShiftRecapModal from '../components/ShiftRecapModal';
 
 export default function CashierPerformance() {
   const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedShift, setSelectedShift] = useState(null);
+  const [recapShiftId, setRecapShiftId] = useState(null);
   const [shiftTransactions, setShiftTransactions] = useState([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const { isAdmin } = useAuth();
@@ -121,6 +123,9 @@ export default function CashierPerformance() {
                         <button className="btn btn-ghost btn-sm" onClick={() => handleViewDetail(s)}>
                           <Eye size={14} /> Detail
                         </button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => setRecapShiftId(s.id)} title="Rangkuman &amp; Cetak Rekap Shift">
+                          <Printer size={14} /> Rekap
+                        </button>
                         {isAdmin && (
                           <button className="btn btn-ghost btn-sm text-danger" onClick={() => handleDeleteShift(s.id)} title="Hapus">
                             <Trash2 size={14} />
@@ -148,7 +153,12 @@ export default function CashierPerformance() {
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px' }}>
             <div className="modal-header">
               <h3 className="modal-title">Laporan Performa Shift #{selectedShift.id}</h3>
-              <button className="modal-close" onClick={() => setSelectedShift(null)}><X size={20} /></button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-secondary btn-sm" onClick={() => { setRecapShiftId(selectedShift.id); }}>
+                  <Printer size={14} /> Cetak Rekap
+                </button>
+                <button className="modal-close" onClick={() => setSelectedShift(null)}><X size={20} /></button>
+              </div>
             </div>
             <div className="modal-body">
               <div className="grid grid-2" style={{ gap: 16, marginBottom: 24 }}>
@@ -275,6 +285,10 @@ export default function CashierPerformance() {
             </div>
           </div>
         </div>
+      )}
+
+      {recapShiftId && (
+        <ShiftRecapModal shiftId={recapShiftId} onClose={() => setRecapShiftId(null)} />
       )}
     </div>
   );

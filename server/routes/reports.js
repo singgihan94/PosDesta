@@ -146,7 +146,7 @@ router.get('/stock-movements', authenticate, requirePermission('manage_stock'), 
     if (ingredient_id) { sql += ' AND sm.ingredient_id = ?'; params.push(ingredient_id); }
     if (date_from) { sql += ' AND date(sm.created_at) >= ?'; params.push(date_from); }
     if (date_to) { sql += ' AND date(sm.created_at) <= ?'; params.push(date_to); }
-    sql += ' ORDER BY sm.created_at DESC';
+    sql += ' ORDER BY sm.created_at DESC, sm.id DESC';
     if (lim) { sql += ' LIMIT ?'; params.push(parseInt(lim)); }
     else { sql += ' LIMIT 200'; }
 
@@ -169,14 +169,25 @@ router.post('/stock-adjustment', authenticate, requirePermission('manage_stock')
     const ing = await db.prepare('SELECT * FROM ingredients WHERE id = ?').get(ingredient_id);
     if (!ing) return res.status(404).json({ error: 'Bahan tidak ditemukan.' });
 
-    const isIn = type === 'adjustment_in' || type === 'opname';
+    const numQty = Number(qty);
+    if (isNaN(numQty) || numQty < 0) {
+      return res.status(400).json({ error: 'Jumlah stok tidak valid.' });
+    }
+
     let newStock;
+    let qtyIn = 0;
+    let qtyOut = 0;
     if (type === 'opname') {
-      newStock = qty; // Set exact stock
-    } else if (isIn) {
-      newStock = ing.current_stock + qty;
+      newStock = numQty;
+      const diff = newStock - ing.current_stock;
+      if (diff >= 0) qtyIn = diff;
+      else qtyOut = Math.abs(diff);
+    } else if (type === 'adjustment_in') {
+      newStock = ing.current_stock + numQty;
+      qtyIn = numQty;
     } else {
-      newStock = ing.current_stock - qty;
+      newStock = ing.current_stock - numQty;
+      qtyOut = numQty;
     }
 
     await db.transaction(async () => {
@@ -185,8 +196,8 @@ router.post('/stock-adjustment', authenticate, requirePermission('manage_stock')
         'INSERT INTO stock_movements (ingredient_id, movement_type, qty_in, qty_out, balance_after, ref_type, created_by, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
       ).run(
         ingredient_id, type,
-        isIn ? (type === 'opname' ? Math.abs(newStock - ing.current_stock) : qty) : 0,
-        !isIn ? qty : 0,
+        qtyIn,
+        qtyOut,
         newStock, 'manual', req.user.id, notes || `${type}`
       );
     })();

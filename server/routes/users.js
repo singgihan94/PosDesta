@@ -25,6 +25,9 @@ router.post('/', authenticate, requirePermission('manage_users'), async (req, re
     if (!name || !email || !password || !role) {
       return res.status(400).json({ error: 'Semua field wajib diisi.' });
     }
+    if (!['admin', 'cashier', 'stock'].includes(role)) {
+      return res.status(400).json({ error: 'Role tidak valid.' });
+    }
     if (req.user.role !== 'admin' && role === 'admin') {
       return res.status(403).json({ error: 'Hanya Owner yang dapat membuat akun Owner/Admin.' });
     }
@@ -52,6 +55,9 @@ router.put('/:id', authenticate, requirePermission('manage_users'), async (req, 
       return res.status(403).json({ error: 'Hanya Owner yang dapat mengubah akun Owner/Admin.' });
     }
 
+    if (role && !['admin', 'cashier', 'stock'].includes(role)) {
+      return res.status(400).json({ error: 'Role tidak valid.' });
+    }
     const nextRole = role || user.role;
     const nextActive = is_active ?? user.is_active;
 
