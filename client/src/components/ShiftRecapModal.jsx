@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Printer, Bluetooth } from 'lucide-react';
 import { api, formatRp, formatDateTime } from '../api';
 import { useBluetooth } from '../context/BluetoothContext';
@@ -111,8 +112,8 @@ export function ShiftRecapContent({ recap }) {
 }
 
 export function ShiftPrintSection({ recap, storeName }) {
-  if (!recap) return null;
-  return (
+  if (!recap || typeof document === 'undefined') return null;
+  return createPortal(
     <div id="shift-print-section" className="no-print-display">
       <div className="receipt-print">
         <div className="center">
@@ -169,7 +170,8 @@ export function ShiftPrintSection({ recap, storeName }) {
           <p>Dicetak: {new Date().toLocaleString('id-ID')}</p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

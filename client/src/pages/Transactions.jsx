@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { api, formatRp, formatDateTime } from '../api';
 import { Search, Eye, X, Filter, Printer, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -192,6 +193,9 @@ export default function Transactions() {
     <div className="animate-in">
       <div className="page-header">
         <h1 className="page-title">Histori Transaksi</h1>
+        <Link to="/shift-recap" className="btn btn-secondary btn-sm">
+          <Printer size={14} /> Rekap Shift Kasir
+        </Link>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>

@@ -1254,6 +1254,13 @@ a:hover { color: var(--accent-gold-hover); }
     size: 58mm auto;
   }
 
+  .app-layout,
+  .app-main,
+  .app-content {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   body * {
     visibility: hidden;
   }
