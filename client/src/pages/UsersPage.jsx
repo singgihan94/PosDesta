@@ -16,6 +16,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'cashier', is_active: 1, permissions: [] });
 
   useEffect(() => { load(); }, []);
@@ -23,9 +24,20 @@ export default function UsersPage() {
 
   async function handleSave(e) {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
-      const data = { ...form };
+      const data = {
+        ...form,
+        name: form.name.trim(),
+        email: form.email.trim()
+      };
       if (!data.password && editing) delete data.password;
+      if (data.role === 'admin') {
+        data.permissions = [];
+      } else if (data.role === 'stock') {
+        data.permissions = (data.permissions || []).filter(p => p !== 'manage_stock' && p !== 'manage_purchases');
+      }
       if (editing) { 
         await api.put(`/api/users/${editing.id}`, data); 
         alert('User berhasil diperbarui!');
@@ -38,6 +50,8 @@ export default function UsersPage() {
       load();
     } catch (err) {
       alert(err.message || 'Gagal menyimpan data.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -126,7 +140,18 @@ export default function UsersPage() {
                 <div className="form-row">
                   <div className="form-group"><label className="form-label">{editing ? 'Password Baru (kosongkan jika tidak diubah)' : 'Password *'}</label><input className="form-input" type="password" autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required={!editing} /></div>
                   <div className="form-group"><label className="form-label">Role *</label>
-                    <select className="form-select" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+                    <select className="form-select" value={form.role} onChange={e => {
+                      const nextRole = e.target.value;
+                      setForm(prev => ({
+                        ...prev,
+                        role: nextRole,
+                        permissions: nextRole === 'admin'
+                          ? []
+                          : nextRole === 'stock'
+                          ? prev.permissions.filter(p => p !== 'manage_stock' && p !== 'manage_purchases')
+                          : prev.permissions
+                      }));
+                    }}>
                       <option value="admin">Owner / Admin</option>
                       <option value="cashier">Kasir</option>
                       <option value="stock">Petugas Stok</option>
@@ -166,7 +191,7 @@ export default function UsersPage() {
                   </div>
                 )}
               </div>
-              <div className="modal-footer"><button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Batal</button><button type="submit" className="btn btn-primary">Simpan</button></div>
+              <div className="modal-footer"><button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Batal</button><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</button></div>
             </form>
           </div>
         </div>

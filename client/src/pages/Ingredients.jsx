@@ -37,13 +37,29 @@ export default function Ingredients() {
 
   async function handleSave(e) {
     e.preventDefault();
-    const data = { ...form, unit_id: parseInt(form.unit_id), current_stock: parseFloat(form.current_stock), min_stock: parseFloat(form.min_stock), last_cost: parseFloat(form.last_cost), avg_cost: parseFloat(form.last_cost) };
-    if (editing) {
-      await api.put(`/api/ingredients/${editing.id}`, data);
-    } else {
-      await api.post('/api/ingredients', data);
+    try {
+      const unitId = parseInt(form.unit_id, 10);
+      if (!unitId) return alert('Pilih satuan terlebih dahulu.');
+      const lastCost = parseFloat(form.last_cost) || 0;
+      const data = {
+        ...form,
+        name: form.name.trim(),
+        unit_id: unitId,
+        current_stock: parseFloat(form.current_stock) || 0,
+        min_stock: parseFloat(form.min_stock) || 0,
+        last_cost: lastCost,
+        avg_cost: lastCost
+      };
+      if (editing) {
+        await api.put(`/api/ingredients/${editing.id}`, data);
+      } else {
+        await api.post('/api/ingredients', data);
+      }
+      setShowModal(false);
+      await load();
+    } catch (err) {
+      alert(err.message || 'Gagal menyimpan data bahan baku.');
     }
-    setShowModal(false); load();
   }
 
   async function handleStockSubmit(e) {

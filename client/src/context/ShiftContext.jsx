@@ -10,7 +10,7 @@ export function ShiftProvider({ children }) {
   const [loadingShift, setLoadingShift] = useState(true);
 
   useEffect(() => {
-    if (user) {
+    if (user && user.role !== 'stock') {
       checkCurrentShift();
     } else {
       setCurrentShift(null);

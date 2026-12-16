@@ -1,18 +1,34 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const db = require('../db').getDb();
+const dbModule = require('../db');
+const db = dbModule.getDb();
 const { authenticate, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
+
+const STOCK_DEFAULT_PERMS = ['manage_stock', 'manage_purchases'];
+
+function normalizeUserPermissions(role, permissions) {
+  if (role === 'admin') return [];
+  const unique = Array.from(new Set(Array.isArray(permissions) ? permissions : []));
+  if (role === 'stock') {
+    return unique.filter(p => !STOCK_DEFAULT_PERMS.includes(p));
+  }
+  return unique;
+}
 
 // GET /api/users
 router.get('/', authenticate, requirePermission('manage_users'), async (req, res) => {
   try {
     const users = await db.prepare('SELECT id, name, email, role, is_active, created_at, permissions FROM users ORDER BY id').all();
-    res.json(users.map(u => ({
-      ...u,
-      permissions: JSON.parse(u.permissions || '[]')
-    })));
+    res.json(users.map(u => {
+      let parsed = [];
+      try { parsed = JSON.parse(u.permissions || '[]'); } catch {}
+      return {
+        ...u,
+        permissions: Array.isArray(parsed) ? parsed : []
+      };
+    }));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -22,7 +38,9 @@ router.get('/', authenticate, requirePermission('manage_users'), async (req, res
 router.post('/', authenticate, requirePermission('manage_users'), async (req, res) => {
   try {
     const { name, email, password, role, permissions } = req.body;
-    if (!name || !email || !password || !role) {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanName || !cleanEmail || !password || !role) {
       return res.status(400).json({ error: 'Semua field wajib diisi.' });
     }
     if (!['admin', 'cashier', 'stock'].includes(role)) {
@@ -31,13 +49,30 @@ router.post('/', authenticate, requirePermission('manage_users'), async (req, re
     if (req.user.role !== 'admin' && role === 'admin') {
       return res.status(403).json({ error: 'Hanya Owner yang dapat membuat akun Owner/Admin.' });
     }
-    const cleanEmail = String(email).trim().toLowerCase();
     const hash = bcrypt.hashSync(password, 10);
-    const permsStr = JSON.stringify(permissions || []);
-    const result = await db.prepare('INSERT INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, ?, ?)').run(name, cleanEmail, hash, role, permsStr);
-    res.status(201).json({ id: result.lastInsertRowid, name, email: cleanEmail, role, permissions: permissions || [] });
+    const normalizedPerms = normalizeUserPermissions(role, permissions);
+    const permsStr = JSON.stringify(normalizedPerms);
+
+    const insertUser = () =>
+      db.prepare('INSERT INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, ?, ?)')
+        .run(cleanName, cleanEmail, hash, role, permsStr);
+
+    let result;
+    try {
+      result = await insertUser();
+    } catch (insertErr) {
+      // Self-heal legacy CHECK(role IN ('admin','cashier')) DB constraint on first attempt if needed
+      if (insertErr.message?.includes('CHECK constraint failed')) {
+        await dbModule.ensureUsersStockRole();
+        result = await insertUser();
+      } else {
+        throw insertErr;
+      }
+    }
+
+    res.status(201).json({ id: result.lastInsertRowid, name: cleanName, email: cleanEmail, role, permissions: normalizedPerms });
   } catch (err) {
-    if (err.message.includes('UNIQUE')) {
+    if (err.message?.includes('UNIQUE')) {
       return res.status(400).json({ error: 'Email sudah terdaftar.' });
     }
     res.status(500).json({ error: err.message });
@@ -71,16 +106,36 @@ router.put('/:id', authenticate, requirePermission('manage_users'), async (req, 
       }
     }
 
+    const cleanName = name !== undefined ? String(name).trim() : user.name;
+    if (!cleanName) {
+      return res.status(400).json({ error: 'Nama pengguna tidak boleh kosong.' });
+    }
     const cleanEmail = email ? String(email).trim().toLowerCase() : user.email;
-    const permsStr = permissions ? JSON.stringify(permissions) : user.permissions;
+    let existingPerms = [];
+    try { existingPerms = JSON.parse(user.permissions || '[]'); } catch {}
+    const effectivePerms = permissions !== undefined ? permissions : existingPerms;
+    const permsStr = JSON.stringify(normalizeUserPermissions(nextRole, effectivePerms));
 
-    if (password) {
-      const hash = bcrypt.hashSync(password, 10);
-      await db.prepare('UPDATE users SET name=?, email=?, password_hash=?, role=?, is_active=?, permissions=?, updated_at=datetime(\'now\',\'localtime\') WHERE id=?')
-        .run(name || user.name, cleanEmail, hash, nextRole, nextActive, permsStr, Number(req.params.id));
-    } else {
-      await db.prepare('UPDATE users SET name=?, email=?, role=?, is_active=?, permissions=?, updated_at=datetime(\'now\',\'localtime\') WHERE id=?')
-        .run(name || user.name, cleanEmail, nextRole, nextActive, permsStr, Number(req.params.id));
+    const updateUser = async () => {
+      if (password) {
+        const hash = bcrypt.hashSync(password, 10);
+        await db.prepare('UPDATE users SET name=?, email=?, password_hash=?, role=?, is_active=?, permissions=?, updated_at=datetime(\'now\',\'localtime\') WHERE id=?')
+          .run(cleanName, cleanEmail, hash, nextRole, nextActive, permsStr, Number(req.params.id));
+      } else {
+        await db.prepare('UPDATE users SET name=?, email=?, role=?, is_active=?, permissions=?, updated_at=datetime(\'now\',\'localtime\') WHERE id=?')
+          .run(cleanName, cleanEmail, nextRole, nextActive, permsStr, Number(req.params.id));
+      }
+    };
+
+    try {
+      await updateUser();
+    } catch (updateErr) {
+      if (updateErr.message?.includes('CHECK constraint failed')) {
+        await dbModule.ensureUsersStockRole();
+        await updateUser();
+      } else {
+        throw updateErr;
+      }
     }
 
     res.json({ message: 'User berhasil diperbarui.' });

@@ -286,32 +286,9 @@ async function initDb() {
 
   // Migrate users table CHECK constraint to allow 'stock' role on existing DBs
   try {
-    const usersSchema = await queryOne("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'");
-    if (usersSchema?.sql && !usersSchema.sql.includes("'stock'")) {
-      await db.execute('PRAGMA foreign_keys = OFF');
-      await db.batch([
-        `CREATE TABLE users_new (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          email TEXT NOT NULL UNIQUE,
-          password_hash TEXT NOT NULL,
-          role TEXT NOT NULL CHECK(role IN ('admin', 'cashier', 'stock')),
-          is_active INTEGER NOT NULL DEFAULT 1,
-          created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-          updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-          permissions TEXT DEFAULT '[]'
-        )`,
-        `INSERT INTO users_new (id, name, email, password_hash, role, is_active, created_at, updated_at, permissions)
-         SELECT id, name, email, password_hash, role, is_active, created_at, updated_at, COALESCE(permissions, '[]') FROM users`,
-        `DROP TABLE users`,
-        `ALTER TABLE users_new RENAME TO users`
-      ], 'write');
-      await db.execute('PRAGMA foreign_keys = ON');
-      console.log('✅ Migrated users table to support stock role');
-    }
-  } catch (err) {
-    try { await db.execute('PRAGMA foreign_keys = ON'); } catch {}
-    console.warn('⚠️ Notice: Could not migrate users role constraint:', err.message);
+    await ensureUsersStockRole();
+  } catch {
+    // Error already logged inside ensureUsersStockRole; avoid blocking server boot
   }
 
   // ─── SEED DATA ──────────────────────────────────────────────
@@ -509,4 +486,46 @@ const dbWrapper = {
   saveToFile: () => {}
 };
 
-module.exports = { initDb, getDb: () => dbWrapper };
+// Ensure existing DBs allow the 'stock' role in users.role CHECK constraint.
+// Uses @libsql/client db.migrate() so PRAGMA foreign_keys = off runs on the same stream as the transaction.
+async function ensureUsersStockRole() {
+  if (!db) return false;
+  try {
+    const usersSchema = await queryOne("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'");
+    if (!usersSchema?.sql || usersSchema.sql.includes("'stock'")) {
+      return false;
+    }
+
+    const migrationStmts = [
+      `DROP TABLE IF EXISTS users_new`,
+      `CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('admin', 'cashier', 'stock')),
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        permissions TEXT DEFAULT '[]'
+      )`,
+      `INSERT INTO users_new (id, name, email, password_hash, role, is_active, created_at, updated_at, permissions)
+       SELECT id, name, email, password_hash, role, is_active, created_at, updated_at, COALESCE(permissions, '[]') FROM users`,
+      `DROP TABLE users`,
+      `ALTER TABLE users_new RENAME TO users`
+    ];
+
+    if (typeof db.migrate === 'function') {
+      await db.migrate(migrationStmts);
+    } else {
+      await db.executeMultiple(`PRAGMA foreign_keys=off; BEGIN; ${migrationStmts.join('; ')}; COMMIT; PRAGMA foreign_keys=on;`);
+    }
+    console.log('✅ Migrated users table to support stock role');
+    return true;
+  } catch (err) {
+    console.error('⚠️ Could not migrate users role constraint:', err.message);
+    throw err;
+  }
+}
+
+module.exports = { initDb, getDb: () => dbWrapper, ensureUsersStockRole };
