@@ -37,6 +37,8 @@ export default function UsersPage() {
         data.permissions = [];
       } else if (data.role === 'stock') {
         data.permissions = (data.permissions || []).filter(p => p !== 'manage_stock' && p !== 'manage_purchases');
+      } else if (data.role === 'cashier') {
+        data.permissions = (data.permissions || []).filter(p => p !== 'manage_stock');
       }
       if (editing) { 
         await api.put(`/api/users/${editing.id}`, data); 
@@ -107,6 +109,11 @@ export default function UsersPage() {
                       Stok, Supplier &amp; Pembelian
                     </div>
                   )}
+                  {u.role === 'cashier' && (
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                      Kasir POS, Rekap Shift &amp; Stok
+                    </div>
+                  )}
                   {u.role !== 'admin' && u.permissions?.length > 0 && (
                     <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 4 }}>
                        {u.permissions.length} akses tambahan
@@ -149,6 +156,8 @@ export default function UsersPage() {
                           ? []
                           : nextRole === 'stock'
                           ? prev.permissions.filter(p => p !== 'manage_stock' && p !== 'manage_purchases')
+                          : nextRole === 'cashier'
+                          ? prev.permissions.filter(p => p !== 'manage_stock')
                           : prev.permissions
                       }));
                     }}>
@@ -165,14 +174,21 @@ export default function UsersPage() {
                   </div>
                 )}
 
+                {form.role === 'cashier' && (
+                  <div style={{ marginTop: 12, padding: 12, background: 'var(--info-bg, rgba(20, 184, 166, 0.1))', border: '1px solid rgba(20, 184, 166, 0.25)', borderRadius: 10, fontSize: '0.82rem' }}>
+                    <b>Kasir</b> otomatis memiliki akses <b>POS Kasir</b>, <b>Transaksi</b>, <b>Rekap Shift</b>, serta <b>Kelola Stok &amp; Supplier</b>.
+                  </div>
+                )}
+
                 {form.role !== 'admin' && (
                   <div style={{ marginTop: 24 }}>
                     <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                      <ShieldCheck size={18} style={{ color: 'var(--accent-gold)' }} /> {form.role === 'stock' ? 'Hak Akses Tambahan (Opsional)' : 'Hak Akses Kasir'}
+                      <ShieldCheck size={18} style={{ color: 'var(--accent-gold)' }} /> Hak Akses Tambahan (Opsional)
                     </label>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, background: 'var(--bg-secondary)', padding: 16, borderRadius: 12 }}>
                       {availablePermissions
                         .filter(perm => !(form.role === 'stock' && (perm.id === 'manage_stock' || perm.id === 'manage_purchases')))
+                        .filter(perm => !(form.role === 'cashier' && perm.id === 'manage_stock'))
                         .map(perm => (
                         <label key={perm.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.9rem' }}>
                           <input 

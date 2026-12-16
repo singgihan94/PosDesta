@@ -132,11 +132,21 @@ router.get('/', authenticate, async (req, res) => {
         GROUP BY p.id ORDER BY qty DESC LIMIT 5
       `).all(today);
 
+      const lowStock = await db.prepare(`
+        SELECT i.id, i.name, i.current_stock, i.min_stock, u.code as unit_code
+        FROM ingredients i
+        JOIN units u ON i.unit_id = u.id
+        WHERE i.current_stock <= i.min_stock AND i.is_active = 1
+        ORDER BY (i.current_stock / CASE WHEN i.min_stock = 0 THEN 1 ELSE i.min_stock END) ASC
+        LIMIT 10
+      `).all();
+
       res.json({
         role: 'cashier',
         today_transactions: todayTransactions,
         today_items: todayItems,
-        popular_today: popularToday
+        popular_today: popularToday,
+        low_stock: lowStock
       });
     }
   } catch (err) {

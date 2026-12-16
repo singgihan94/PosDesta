@@ -51,6 +51,7 @@ export default function Sidebar({ open, onClose }) {
   const location = useLocation();
 
   const stockDefaultPerms = ['manage_stock', 'manage_purchases'];
+  const cashierDefaultPerms = ['manage_stock'];
 
   const filteredSections = sections.map(section => ({
     ...section,
@@ -65,9 +66,9 @@ export default function Sidebar({ open, onClose }) {
         }
         return false;
       }
-      // Filter by permission if item has one
+      // Filter by permission if item has one (cashier automatically gets cashierDefaultPerms)
       if (item.permission) {
-        return user?.permissions?.includes(item.permission);
+        return cashierDefaultPerms.includes(item.permission) || user?.permissions?.includes(item.permission);
       }
       // Dashboard, POS, Transaksi, and Rekap Shift are available to cashiers
       if (item.to === '/' || item.to === '/pos' || item.to === '/transactions' || item.to === '/shift-recap') return true;

@@ -6,15 +6,16 @@ const { authenticate, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
 
-const STOCK_DEFAULT_PERMS = ['manage_stock', 'manage_purchases'];
+const ROLE_HIDDEN_DEFAULT_PERMS = {
+  stock: ['manage_stock', 'manage_purchases'],
+  cashier: ['manage_stock']
+};
 
 function normalizeUserPermissions(role, permissions) {
   if (role === 'admin') return [];
   const unique = Array.from(new Set(Array.isArray(permissions) ? permissions : []));
-  if (role === 'stock') {
-    return unique.filter(p => !STOCK_DEFAULT_PERMS.includes(p));
-  }
-  return unique;
+  const defaults = ROLE_HIDDEN_DEFAULT_PERMS[role] || [];
+  return defaults.length ? unique.filter(p => !defaults.includes(p)) : unique;
 }
 
 // GET /api/users

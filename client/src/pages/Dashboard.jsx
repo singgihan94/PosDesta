@@ -197,18 +197,40 @@ function CashierDashboard({ data }) {
         <KPICard label="Transaksi Hari Ini" value={data.today_transactions} icon={ShoppingBag} gold />
         <KPICard label="Item Terjual" value={data.today_items} icon={Coffee} />
       </div>
-      <div className="card">
-        <div className="card-header"><span className="card-title">🔥 Menu Populer Hari Ini</span></div>
-        {data.popular_today?.length ? (
-          <div>
-            {data.popular_today.map((m, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border-light)' }}>
-                <span><span className="badge badge-gold" style={{marginRight:8}}>{i+1}</span> {m.name}</span>
-                <span className="text-gold font-mono">{m.qty}x</span>
-              </div>
-            ))}
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-header"><span className="card-title">🔥 Menu Populer Hari Ini</span></div>
+          {data.popular_today?.length ? (
+            <div>
+              {data.popular_today.map((m, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border-light)' }}>
+                  <span><span className="badge badge-gold" style={{marginRight:8}}>{i+1}</span> {m.name}</span>
+                  <span className="text-gold font-mono">{m.qty}x</span>
+                </div>
+              ))}
+            </div>
+          ) : <div className="empty-state"><p>Belum ada transaksi hari ini.</p></div>}
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <span className="card-title">⚠️ Bahan Stok Menipis</span>
+            <Link to="/ingredients" className="btn btn-primary btn-sm">Isi Stok</Link>
           </div>
-        ) : <div className="empty-state"><p>Belum ada transaksi hari ini.</p></div>}
+          {data.low_stock?.length ? (
+            <div>
+              {data.low_stock.map((s, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-light)' }}>
+                  <span>{s.name}</span>
+                  <div>
+                    <span className="badge badge-danger">{s.current_stock} {s.unit_code}</span>
+                    <span className="text-muted" style={{ marginLeft: 8, fontSize: '0.75rem' }}>min: {s.min_stock}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : <div className="text-muted" style={{ padding: 20, textAlign: 'center' }}>✅ Semua stok aman</div>}
+        </div>
       </div>
     </div>
   );

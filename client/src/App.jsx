@@ -40,6 +40,7 @@ function PermissionRoute({ permission, children }) {
   const { user, isAdmin, isStock } = useAuth();
   if (isAdmin) return children;
   if (isStock && (permission === 'manage_stock' || permission === 'manage_purchases')) return children;
+  if (user?.role === 'cashier' && permission === 'manage_stock') return children;
   if (user?.permissions?.includes(permission)) return children;
   return <Navigate to="/" replace />;
 }

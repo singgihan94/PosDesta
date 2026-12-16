@@ -51,9 +51,18 @@ router.post('/login', async (req, res) => {
       secure: isProd
     });
 
+    let parsedPermissions = [];
+    try { parsedPermissions = JSON.parse(user.permissions || '[]'); } catch {}
+
     console.log('[AUTH] Login successful for:', user.email);
     res.json({
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        permissions: Array.isArray(parsedPermissions) ? parsedPermissions : []
+      },
       token
     });
   } catch (err) {

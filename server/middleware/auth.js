@@ -34,7 +34,8 @@ function requireRole(...roles) {
 
 // Default permissions automatically granted to specific roles
 const ROLE_DEFAULT_PERMISSIONS = {
-  stock: ['manage_stock', 'manage_purchases']
+  stock: ['manage_stock', 'manage_purchases'],
+  cashier: ['manage_stock']
 };
 
 // Permission guard middleware
