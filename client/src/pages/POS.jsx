@@ -5,7 +5,7 @@ import { useBluetooth } from '../context/BluetoothContext';
 import { useShift } from '../context/ShiftContext';
 import ShiftModal from '../components/ShiftModal';
 import BluetoothPrinterModal from '../components/BluetoothPrinterModal';
-import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock, MessageSquare, Bluetooth } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, X, ShoppingCart, CheckCircle, Printer, Lock, MessageSquare, Bluetooth, Hash, Zap } from 'lucide-react';
 import { generateDynamicQRIS } from '../utils/qris';
 import { imageToEscPos } from '../utils/printImage';
 
@@ -25,9 +25,29 @@ export default function POS() {
   const [showBtModal, setShowBtModal] = useState(false);
   const [discount, setDiscount] = useState(0);
   const [storeSettings, setStoreSettings] = useState({ store_name: 'Bakso Destadion', store_instagram: '@baksodestadion', receipt_footer: 'Terima Kasih!', store_address: '' });
+  const [askQtyOnTap, setAskQtyOnTap] = useState(() => {
+    const saved = localStorage.getItem('pos_ask_qty');
+    return saved === null ? true : saved === 'true';
+  });
+  const [qtyDrafts, setQtyDrafts] = useState({});
   const { btStatus, connectBluetooth, sendToPrinter } = useBluetooth();
   const menuPanelRef = useRef(null);
   const cartRef = useRef(null);
+
+  function toggleAskQty() {
+    setAskQtyOnTap(prev => {
+      const next = !prev;
+      localStorage.setItem('pos_ask_qty', String(next));
+      return next;
+    });
+  }
+
+  function buildCartItemKey(productId, selectedOptions = [], cleanNotes = '') {
+    const sortedOpts = [...selectedOptions].sort((a, b) => a - b);
+    return sortedOpts.length > 0
+      ? `${productId}-${sortedOpts.join('-')}-${cleanNotes}`
+      : `${productId}-no-mod-${cleanNotes}`;
+  }
 
   useEffect(() => {
     // Check if shift is closed then show modal
@@ -50,10 +70,10 @@ export default function POS() {
   });
 
   function addToCart(product) {
-    if (product.modifier_groups?.length > 0) {
-      setShowModifier({ product, selectedOptions: [], notes: '' });
+    if (askQtyOnTap || product.modifier_groups?.length > 0) {
+      setShowModifier({ product, selectedOptions: [], notes: '', qty: '1' });
     } else {
-      const key = `${product.id}-no-mod`;
+      const key = buildCartItemKey(product.id, [], '');
       setCart(prev => {
         const existing = prev.find(i => i.key === key);
         if (existing) {
@@ -66,7 +86,8 @@ export default function POS() {
 
   function addWithModifiers() {
     if (!showModifier) return;
-    const { product, selectedOptions, notes, editingKey } = showModifier;
+    const { product, selectedOptions, notes, editingKey, qty } = showModifier;
+    const parsedQty = Math.max(1, parseInt(qty, 10) || 1);
 
     // Validate required modifier groups
     for (const group of (product.modifier_groups || [])) {
@@ -79,8 +100,7 @@ export default function POS() {
     }
 
     const cleanNotes = (notes || '').trim();
-    const sortedOpts = [...selectedOptions].sort((a, b) => a - b);
-    const key = `${product.id}-${sortedOpts.join('-')}-${cleanNotes}`;
+    const key = buildCartItemKey(product.id, selectedOptions, cleanNotes);
     let extraPrice = 0;
     const labels = [];
 
@@ -98,21 +118,19 @@ export default function POS() {
 
     setCart(prev => {
       if (editingKey) {
-        const editedItem = prev.find(i => i.key === editingKey);
-        const editedQty = editedItem ? editedItem.qty : 1;
         const withoutEdited = prev.filter(i => i.key !== editingKey);
         const existingTarget = withoutEdited.find(i => i.key === key);
         if (existingTarget) {
-          return withoutEdited.map(i => i.key === key ? { ...i, qty: i.qty + editedQty } : i);
+          return withoutEdited.map(i => i.key === key ? { ...i, qty: i.qty + parsedQty } : i);
         }
-        return [...withoutEdited, { key, product_id: product.id, name: product.name, price: totalPrice, qty: editedQty, modifier_option_ids: selectedOptions, modifierLabels: labels, notes: cleanNotes }];
+        return [...withoutEdited, { key, product_id: product.id, name: product.name, price: totalPrice, qty: parsedQty, modifier_option_ids: selectedOptions, modifierLabels: labels, notes: cleanNotes }];
       }
 
       const existing = prev.find(i => i.key === key);
       if (existing) {
-        return prev.map(i => i.key === key ? { ...i, qty: i.qty + 1 } : i);
+        return prev.map(i => i.key === key ? { ...i, qty: i.qty + parsedQty } : i);
       }
-      return [...prev, { key, product_id: product.id, name: product.name, price: totalPrice, qty: 1, modifier_option_ids: selectedOptions, modifierLabels: labels, notes: cleanNotes }];
+      return [...prev, { key, product_id: product.id, name: product.name, price: totalPrice, qty: parsedQty, modifier_option_ids: selectedOptions, modifierLabels: labels, notes: cleanNotes }];
     });
 
     setShowModifier(null);
@@ -120,11 +138,12 @@ export default function POS() {
 
   function editCartItem(item) {
     const product = products.find(p => p.id === item.product_id);
-    if (product?.modifier_groups?.length > 0) {
+    if (product) {
       setShowModifier({
         product,
         selectedOptions: [...(item.modifier_option_ids || [])],
         notes: item.notes || '',
+        qty: String(item.qty || 1),
         editingKey: item.key
       });
     } else {
@@ -153,10 +172,27 @@ export default function POS() {
   }
 
   function updateQty(key, delta) {
+    setQtyDrafts(prev => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
     setCart(prev => prev.map(i => i.key === key ? { ...i, qty: Math.max(0, i.qty + delta) } : i).filter(i => i.qty > 0));
   }
 
+  function setItemQty(key, nextQty) {
+    const parsed = Math.max(1, parseInt(nextQty, 10) || 1);
+    setCart(prev => prev.map(i => i.key === key ? { ...i, qty: parsed } : i));
+  }
+
   function removeItem(key) {
+    setQtyDrafts(prev => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
     setCart(prev => prev.filter(i => i.key !== key));
   }
 
@@ -166,6 +202,7 @@ export default function POS() {
 
   function clearCart() {
     setCart([]);
+    setQtyDrafts({});
     setDiscount(0);
   }
 
@@ -298,10 +335,21 @@ export default function POS() {
     <div className="pos-layout">
       {/* Left: Menu */}
       <div className="pos-menu-panel" ref={menuPanelRef}>
-        {/* Search */}
-        <div className="search-bar">
-          <Search className="search-icon" size={18} />
-          <input placeholder="Cari menu..." value={search} onChange={e => setSearch(e.target.value)} />
+        {/* Search & Mode Toggle */}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
+          <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
+            <Search className="search-icon" size={18} />
+            <input placeholder="Cari menu..." value={search} onChange={e => setSearch(e.target.value)} />
+          </div>
+          <button
+            type="button"
+            className={`btn btn-sm ${askQtyOnTap ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={toggleAskQty}
+            title={askQtyOnTap ? 'Mode Input Qty: Saat pilih menu, langsung input jumlah' : 'Mode 1-Tap: Saat pilih menu tanpa opsi, langsung +1'}
+            style={{ whiteSpace: 'nowrap', height: 42, padding: '0 12px', flexShrink: 0 }}
+          >
+            {askQtyOnTap ? <><Hash size={15} /> Input Qty</> : <><Zap size={15} /> 1-Tap</>}
+          </button>
         </div>
 
         {/* Category Pills */}
@@ -314,20 +362,26 @@ export default function POS() {
 
         {/* Menu Grid */}
         <div className="pos-menu-grid">
-          {filteredProducts.map(product => (
-            <div key={product.id} className="pos-menu-card" onClick={() => addToCart(product)} style={{ padding: product.image_url ? '0' : '16px', overflow: 'hidden' }}>
-              {product.image_url && (
-                <div style={{ height: 100, overflow: 'hidden' }}>
-                  <img src={resolveAssetUrl(product.image_url)} alt={product.name} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {filteredProducts.map(product => {
+            const inCartQty = cart.reduce((sum, c) => c.product_id === product.id ? sum + c.qty : sum, 0);
+            return (
+              <div key={product.id} className="pos-menu-card" onClick={() => addToCart(product)} style={{ padding: product.image_url ? '0' : '16px', overflow: 'hidden', position: 'relative' }}>
+                {inCartQty > 0 && (
+                  <span className="pos-menu-qty-badge">{inCartQty}x</span>
+                )}
+                {product.image_url && (
+                  <div style={{ height: 100, overflow: 'hidden' }}>
+                    <img src={resolveAssetUrl(product.image_url)} alt={product.name} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  </div>
+                )}
+                <div style={{ padding: product.image_url ? '12px' : '0' }}>
+                  <div className="menu-category">{product.category_name}</div>
+                  <div className="menu-name">{product.name}</div>
+                  <div className="menu-price">{formatRp(product.selling_price)}</div>
                 </div>
-              )}
-              <div style={{ padding: product.image_url ? '12px' : '0' }}>
-                <div className="menu-category">{product.category_name}</div>
-                <div className="menu-name">{product.name}</div>
-                <div className="menu-price">{formatRp(product.selling_price)}</div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           {filteredProducts.length === 0 && (
             <div className="empty-state" style={{ gridColumn: '1/-1' }}>
               <p>Tidak ada menu ditemukan.</p>
@@ -374,9 +428,29 @@ export default function POS() {
                   </div>
                 )}
                 <div className="pos-cart-item-controls">
-                  <button onClick={() => updateQty(item.key, -1)}><Minus size={14} /></button>
-                  <span className="qty">{item.qty}</span>
-                  <button onClick={() => updateQty(item.key, 1)}><Plus size={14} /></button>
+                  <button type="button" onClick={() => updateQty(item.key, -1)}><Minus size={14} /></button>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="pos-qty-input font-mono"
+                    value={qtyDrafts[item.key] ?? String(item.qty)}
+                    onFocus={e => e.target.select()}
+                    onChange={e => {
+                      const raw = e.target.value.replace(/\D/g, '');
+                      setQtyDrafts(prev => ({ ...prev, [item.key]: raw }));
+                      const parsed = parseInt(raw, 10);
+                      if (parsed >= 1) setItemQty(item.key, parsed);
+                    }}
+                    onBlur={() => {
+                      setQtyDrafts(prev => {
+                        const next = { ...prev };
+                        delete next[item.key];
+                        return next;
+                      });
+                    }}
+                    aria-label={`Kuantitas ${item.name}`}
+                  />
+                  <button type="button" onClick={() => updateQty(item.key, 1)}><Plus size={14} /></button>
                   <button onClick={() => editCartItem(item)} title="Ubah opsi / catatan item" style={{ color: (item.notes || item.modifierLabels.length > 0) ? 'var(--accent-gold)' : 'var(--text-muted)' }}>
                     <MessageSquare size={14} />
                   </button>
@@ -440,61 +514,134 @@ export default function POS() {
         </div>
       )}
 
-      {/* Modifier Modal */}
-      {showModifier && (
-        <div className="modal-overlay" onClick={() => setShowModifier(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 className="modal-title">Customize: {showModifier.product.name}</h3>
-              <button className="modal-close" onClick={() => setShowModifier(null)}><X size={20} /></button>
-            </div>
-            <div className="modal-body">
-              {showModifier.product.modifier_groups?.map(group => (
-                <div key={group.id} style={{ marginBottom: 16 }}>
-                  <label className="form-label">{group.name} {group.is_required ? '*' : ''}</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {group.options?.map(opt => {
-                      const selected = showModifier.selectedOptions.includes(opt.id);
-                      return (
-                        <button
-                          key={opt.id}
-                          className={`category-pill ${selected ? 'active' : ''}`}
-                          onClick={() => {
-                            setShowModifier(prev => {
-                              let opts = [...prev.selectedOptions];
-                              if (group.is_multiple) {
-                                opts = selected ? opts.filter(id => id !== opt.id) : [...opts, opt.id];
-                              } else {
-                                // Remove other options from same group
-                                const groupOptIds = group.options.map(o => o.id);
-                                opts = opts.filter(id => !groupOptIds.includes(id));
-                                if (!selected) opts.push(opt.id);
-                              }
-                              return { ...prev, selectedOptions: opts };
-                            });
-                          }}
-                        >
-                          {opt.name} {opt.price_adjustment > 0 ? `+${formatRp(opt.price_adjustment)}` : opt.price_adjustment < 0 ? formatRp(opt.price_adjustment) : ''}
-                        </button>
-                      );
-                    })}
+      {/* Item Qty & Modifier Modal */}
+      {showModifier && (() => {
+        const modalQty = Math.max(1, parseInt(showModifier.qty, 10) || 1);
+        let modalExtraPrice = 0;
+        showModifier.selectedOptions.forEach(optId => {
+          showModifier.product.modifier_groups?.forEach(g => {
+            const opt = g.options?.find(o => o.id === optId);
+            if (opt) modalExtraPrice += opt.price_adjustment;
+          });
+        });
+        const modalUnitPrice = showModifier.product.selling_price + modalExtraPrice;
+
+        return (
+          <div className="modal-overlay" onClick={() => setShowModifier(null)}>
+            <div className="modal" onClick={e => e.stopPropagation()}>
+              <div className="modal-header">
+                <div>
+                  <h3 className="modal-title">
+                    {showModifier.product.modifier_groups?.length > 0 ? 'Customize: ' : ''}{showModifier.product.name}
+                  </h3>
+                  <div className="text-gold font-mono" style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: 2 }}>
+                    {formatRp(modalUnitPrice)} / item
                   </div>
                 </div>
-              ))}
-              <div className="form-group">
-                <label className="form-label">Catatan Khusus Item</label>
-                <input className="form-input" placeholder="Contoh: less sugar, es sedikit, kuah pisah..." value={showModifier.notes} onChange={e => setShowModifier(prev => ({ ...prev, notes: e.target.value }))} />
+                <button type="button" className="modal-close" onClick={() => setShowModifier(null)}><X size={20} /></button>
               </div>
-            </div>
-            <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setShowModifier(null)}>Batal</button>
-              <button className="btn btn-primary" onClick={addWithModifiers}>
-                <Plus size={16} /> {showModifier.editingKey ? 'Simpan Perubahan' : 'Tambah ke Order'}
-              </button>
+              <form onSubmit={e => { e.preventDefault(); addWithModifiers(); }}>
+                <div className="modal-body" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
+                  {/* Quantity Input */}
+                  <div style={{ marginBottom: 18, padding: 14, background: 'var(--bg-secondary)', borderRadius: 12, border: '1px solid var(--border-color)' }}>
+                    <label className="form-label" style={{ marginBottom: 8 }}>Jumlah (Kuantitas)</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }}
+                        onClick={() => setShowModifier(prev => ({ ...prev, qty: String(Math.max(1, (parseInt(prev.qty, 10) || 1) - 1)) }))}
+                      >
+                        <Minus size={18} />
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        className="form-input font-mono"
+                        style={{ textAlign: 'center', fontSize: '1.25rem', fontWeight: 800, height: 44 }}
+                        value={showModifier.qty}
+                        autoFocus={!showModifier.product.modifier_groups?.length}
+                        onFocus={e => e.target.select()}
+                        onChange={e => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          setShowModifier(prev => ({ ...prev, qty: raw }));
+                        }}
+                        onBlur={() => {
+                          setShowModifier(prev => ({ ...prev, qty: String(Math.max(1, parseInt(prev.qty, 10) || 1)) }));
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }}
+                        onClick={() => setShowModifier(prev => ({ ...prev, qty: String((parseInt(prev.qty, 10) || 0) + 1) }))}
+                      >
+                        <Plus size={18} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                      {[1, 2, 3, 5, 10, 15, 20].map(preset => (
+                        <button
+                          key={preset}
+                          type="button"
+                          className={`category-pill ${modalQty === preset ? 'active' : ''}`}
+                          onClick={() => setShowModifier(prev => ({ ...prev, qty: String(preset) }))}
+                        >
+                          {preset}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {showModifier.product.modifier_groups?.map(group => (
+                    <div key={group.id} style={{ marginBottom: 16 }}>
+                      <label className="form-label">{group.name} {group.is_required ? '*' : ''}</label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {group.options?.map(opt => {
+                          const selected = showModifier.selectedOptions.includes(opt.id);
+                          return (
+                            <button
+                              type="button"
+                              key={opt.id}
+                              className={`category-pill ${selected ? 'active' : ''}`}
+                              onClick={() => {
+                                setShowModifier(prev => {
+                                  let opts = [...prev.selectedOptions];
+                                  if (group.is_multiple) {
+                                    opts = selected ? opts.filter(id => id !== opt.id) : [...opts, opt.id];
+                                  } else {
+                                    // Remove other options from same group
+                                    const groupOptIds = group.options.map(o => o.id);
+                                    opts = opts.filter(id => !groupOptIds.includes(id));
+                                    if (!selected) opts.push(opt.id);
+                                  }
+                                  return { ...prev, selectedOptions: opts };
+                                });
+                              }}
+                            >
+                              {opt.name} {opt.price_adjustment > 0 ? `+${formatRp(opt.price_adjustment)}` : opt.price_adjustment < 0 ? formatRp(opt.price_adjustment) : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Catatan Khusus Item (Opsional)</label>
+                    <input className="form-input" placeholder="Contoh: less sugar, es sedikit, kuah pisah..." value={showModifier.notes} onChange={e => setShowModifier(prev => ({ ...prev, notes: e.target.value }))} />
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn btn-secondary" onClick={() => setShowModifier(null)}>Batal</button>
+                  <button type="submit" className="btn btn-primary">
+                    <Plus size={16} /> {showModifier.editingKey ? 'Simpan' : 'Tambah'} ({modalQty}x) — {formatRp(modalUnitPrice * modalQty)}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Payment Modal */}
       {showPayment && (

@@ -758,6 +758,20 @@ a:hover { color: var(--accent-gold-hover); }
   transform: scale(0.98);
 }
 
+.pos-menu-qty-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  background: var(--accent-gold);
+  color: var(--text-inverse);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
 .pos-menu-card:hover {
   border-color: var(--accent-gold);
   transform: translateY(-2px);
@@ -878,6 +892,24 @@ a:hover { color: var(--accent-gold-hover); }
   font-weight: 700;
   min-width: 24px;
   text-align: center;
+}
+
+.pos-qty-input {
+  width: 44px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0 4px;
+}
+
+.pos-qty-input:focus {
+  outline: none;
+  border-color: var(--accent-gold);
 }
 
 .pos-cart-footer {
