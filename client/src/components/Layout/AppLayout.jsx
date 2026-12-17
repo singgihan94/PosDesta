@@ -32,7 +32,7 @@ export default function AppLayout() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="app-main">
         <TopBar title={title} onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
-        <main className="app-content" style={isPOS ? { padding: 0, overflow: 'hidden' } : undefined}>
+        <main className={`app-content ${isPOS ? 'app-content--pos' : ''}`}>
           <Outlet />
         </main>
       </div>

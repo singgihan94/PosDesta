@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, formatRp, resolveAssetUrl } from '../api';
 import { useBluetooth } from '../context/BluetoothContext';
@@ -26,6 +26,8 @@ export default function POS() {
   const [discount, setDiscount] = useState(0);
   const [storeSettings, setStoreSettings] = useState({ store_name: 'Bakso Destadion', store_instagram: '@baksodestadion', receipt_footer: 'Terima Kasih!', store_address: '' });
   const { btStatus, connectBluetooth, sendToPrinter } = useBluetooth();
+  const menuPanelRef = useRef(null);
+  const cartRef = useRef(null);
 
   useEffect(() => {
     // Check if shift is closed then show modal
@@ -160,6 +162,7 @@ export default function POS() {
 
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
   const total = subtotal - discount;
+  const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
 
   function clearCart() {
     setCart([]);
@@ -292,9 +295,9 @@ export default function POS() {
   }
 
   return (
-    <div className="pos-layout" style={{ padding: 0 }}>
+    <div className="pos-layout">
       {/* Left: Menu */}
-      <div style={{ padding: 20, overflow: 'auto' }}>
+      <div className="pos-menu-panel" ref={menuPanelRef}>
         {/* Search */}
         <div className="search-bar">
           <Search className="search-icon" size={18} />
@@ -315,7 +318,7 @@ export default function POS() {
             <div key={product.id} className="pos-menu-card" onClick={() => addToCart(product)} style={{ padding: product.image_url ? '0' : '16px', overflow: 'hidden' }}>
               {product.image_url && (
                 <div style={{ height: 100, overflow: 'hidden' }}>
-                  <img src={resolveAssetUrl(product.image_url)} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={resolveAssetUrl(product.image_url)} alt={product.name} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
               )}
               <div style={{ padding: product.image_url ? '12px' : '0' }}>
@@ -334,10 +337,19 @@ export default function POS() {
       </div>
 
       {/* Right: Cart */}
-      <div className="pos-cart">
+      <div className="pos-cart" ref={cartRef}>
         <div className="pos-cart-header">
-          <span><ShoppingCart size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />Order</span>
-          {cart.length > 0 && <button className="btn btn-ghost btn-sm" onClick={clearCart}>Hapus Semua</button>}
+          <span><ShoppingCart size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />Order ({totalQty})</span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm pos-jump-menu-btn"
+              onClick={() => menuPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              Ke Menu
+            </button>
+            {cart.length > 0 && <button className="btn btn-ghost btn-sm" onClick={clearCart}>Hapus Semua</button>}
+          </div>
         </div>
 
         <div className="pos-cart-items">
@@ -410,6 +422,23 @@ export default function POS() {
           </button>
         </div>
       </div>
+
+      {/* Tablet Portrait / Mobile Quick Cart Floating Bar */}
+      {cart.length > 0 && (
+        <div className="pos-mobile-cart-bar no-print">
+          <div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{totalQty} item dipilih</div>
+            <div className="font-mono" style={{ fontWeight: 800, color: 'var(--accent-gold)', fontSize: '1rem' }}>{formatRp(total)}</div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            <ShoppingCart size={15} /> Lihat Order
+          </button>
+        </div>
+      )}
 
       {/* Modifier Modal */}
       {showModifier && (
